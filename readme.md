@@ -15,6 +15,9 @@ docker run --rm -v "$(pwd)":/code \
   cosmwasm/optimizer:0.15.0
 
 
+/// not sure if it should be here
+cored keys add wallet $COREUM_CHAIN_ID_ARGS
+
 
 RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
     --from wallet --gas auto --gas-adjustment 1.3 -y -b block --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS)
@@ -35,4 +38,18 @@ cored q wasm code-info $CODE_ID $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
 
 
-cored keys add wallet $COREUM_CHAIN_ID_ARGS
+
+# Create instantiation parameters for your marketplace
+INIT='{"marketplace_fee_percent": 5}'
+
+# Instantiate the contract
+cored tx wasm instantiate $CODE_ID "$INIT" \
+    --from wallet \
+    --label "NFT Marketplace" \
+    -b block -y \
+    --no-admin $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
+
+# Get the contract address
+cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
+CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]')
+echo "Contract address: $CONTRACT_ADDRESS"
