@@ -389,11 +389,11 @@ pub fn query(
         QueryMsg::GetUserOffers { buyer } => to_binary(&query_user_offers(deps, buyer)?),
     }
 }
-
-fn query_state(deps: Deps<CoreumQueries>) -> StdResult<StateResponse> {
-    let state = STATE.load(deps.storage)?;
-    Ok(StateResponse { state })
-}
+////////////////////////////////////////////////////////////////////////////////////////
+// fn query_state(deps: Deps<CoreumQueries>) -> StdResult<StateResponse> {
+//     let state = STATE.load(deps.storage)?;
+//     Ok(StateResponse { state })
+// }
 
 // Handler functions
 fn execute_issue_class(
@@ -752,7 +752,6 @@ fn execute_place_bid(
         .add_attribute("token_id", token_id)
         .add_attribute("bid_amount", bid_amount))
 }
-
 fn execute_end_auction(
     deps: DepsMut<CoreumQueries>,
     env: Env,
@@ -776,13 +775,16 @@ fn execute_end_auction(
     
     let mut messages: Vec<CosmosMsg<CoreumMsg>> = vec![];
     
+    // Store the winner for later use
+    let winner = auction.highest_bidder.clone();
+    
     // If there was a winning bid
-    if let Some(winner) = auction.highest_bidder {
+    if let Some(ref winner_addr) = winner {
         // Transfer NFT to winner
         messages.push(CosmosMsg::Custom(CoreumMsg::NFT(nft::Msg::Send {
             class_id: auction.class_id.clone(),
             id: auction.token_id.clone(),
-            receiver: winner.to_string(),
+            receiver: winner_addr.to_string(),
         })));
         
         // Calculate and transfer fees
@@ -814,7 +816,7 @@ fn execute_end_auction(
         .add_attribute("class_id", class_id)
         .add_attribute("token_id", token_id)
         .add_attribute("seller", auction.seller)
-        .add_attribute("winner", auction.highest_bidder.unwrap_or(Addr::unchecked("no_winner"))))
+        .add_attribute("winner", winner.unwrap_or(Addr::unchecked("no_winner"))))
 }
 
 fn execute_cancel_auction(
@@ -903,21 +905,20 @@ fn execute_make_offer(
         .add_attribute("price", price)
         .add_attribute("expires_at", offer.expires_at.to_string()))
 }
-
 fn execute_cancel_offer(
     deps: DepsMut<CoreumQueries>,
     _env: Env,
     info: MessageInfo,
-    class_id: String,
+    class_id: String, 
     token_id: String,
 ) -> StdResult<Response<CoreumMsg>> {
     // Check if offer exists
-    let offer = OFFERS.may_load(deps.storage, (&class_id, &token_id, info.sender.as_ref()))?;
+    let _offer = OFFERS.may_load(deps.storage, (&class_id, &token_id, info.sender.as_ref()))?;
     
-    let offer = match offer {
-        Some(o) => o,
-        None => return Err(cosmwasm_std::StdError::generic_err("Offer not found")),
-    };
+    // Make sure the offer exists
+    if let None = _offer {
+        return Err(cosmwasm_std::StdError::generic_err("Offer not found"));
+    }
     
     // Remove offer
     OFFERS.remove(deps.storage, (&class_id, &token_id, info.sender.as_ref()));
@@ -1151,14 +1152,18 @@ fn query_auction(deps: Deps<CoreumQueries>, class_id: String, token_id: String) 
 }
 
 fn query_auctions(deps: Deps<CoreumQueries>, active_only: Option<bool>) -> StdResult<AuctionsResponse> {
+    let now = 1234546;
     let auctions: Vec<Auction> = AUCTIONS
         .range(deps.storage, None, None, Order::Ascending)
-        .map(|item| item.map(|(_k, v)| v))
-        .filter(|item| {
-            match active_only {
-                Some(true) => item.map(|(_k, v)| v.end_time > cosmovisor::get_block_height()),
-                Some(false) => true,
-                None => true,
+        .filter_map(|item| {
+            if let Ok((_, auction)) = item {
+                if active_only.unwrap_or(false) && auction.end_time <= now {
+                    None
+                } else {
+                    Some(Ok(auction))
+                }
+            } else {
+                None
             }
         })
         .collect::<StdResult<Vec<Auction>>>()?;
@@ -1176,10 +1181,19 @@ fn query_auction_bids(deps: Deps<CoreumQueries>, class_id: String, token_id: Str
 fn query_offers(deps: Deps<CoreumQueries>, class_id: String, token_id: String) -> StdResult<OffersResponse> {
     let offers: Vec<Offer> = OFFERS
         .range(deps.storage, None, None, Order::Ascending)
-        .filter(|item| {
-            item.map(|(_k, v)| v.class_id == class_id && v.token_id == token_id)
+        .filter_map(|item| {
+            if let Ok((key, offer)) = item {
+                // Extract class_id and token_id from the composite key
+                let (offer_class_id, offer_token_id, _) = key;
+                if offer_class_id == class_id && offer_token_id == token_id {
+                    Some(Ok(offer))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
         })
-        .map(|item| item.map(|(_k, v)| v))
         .collect::<StdResult<Vec<Offer>>>()?;
     
     Ok(OffersResponse { offers })
@@ -1199,12 +1213,20 @@ fn query_nft_activity(deps: Deps<CoreumQueries>, class_id: String, token_id: Str
 }
 
 fn query_user_offers(deps: Deps<CoreumQueries>, buyer: String) -> StdResult<OffersResponse> {
+    let buyer_addr = deps.api.addr_validate(&buyer)?;
     let offers: Vec<Offer> = OFFERS
         .range(deps.storage, None, None, Order::Ascending)
-        .filter(|item| {
-            item.map(|(_k, v)| v.buyer == buyer)
+        .filter_map(|item| {
+            if let Ok((_, offer)) = item {
+                if offer.buyer == buyer_addr {
+                    Some(Ok(offer))
+                } else {
+                    None
+                }
+            } else {
+                None    
+            }
         })
-        .map(|item| item.map(|(_k, v)| v))
         .collect::<StdResult<Vec<Offer>>>()?;
     
     Ok(OffersResponse { offers })

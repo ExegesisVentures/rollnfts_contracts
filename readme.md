@@ -19,6 +19,9 @@ docker run --rm -v "$(pwd)":/code \
 cored keys add wallet $COREUM_CHAIN_ID_ARGS
 
 
+//first fund the wallet on faucet then proceed
+
+
 RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
     --from wallet --gas auto --gas-adjustment 1.3 -y -b block --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS)
 
@@ -26,7 +29,6 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 echo $RES
 
 
-////////////////////////////////
 
 
 CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value')

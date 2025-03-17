@@ -1,11 +1,10 @@
-
-- address: testcore14r3e5rsx5qexwsggp7g6k33rjsmje77kz00gnl
+- address: testcore1ukqktcmj53klnc5dt2jvpmyv3sydndvw50e6n9
   name: wallet
-  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"Akz6dT+VdHO/ULlhmCXzCohWuNgwJvNZFoDfgRwnrkQh"}'
+  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"AvdMoBFtN1BqLMJGMeYJpTuTCryxUQzDYwihUqSWliNd"}'
   type: local
 
 
 **Important** write this mnemonic phrase in a safe place.
 It is the only way to recover your account if you ever forget your password.
 
-lab spell split control script come goose domain seat ranch picnic ramp success voyage hotel riot season amateur visa ramp sound sign uniform able
+dice usual regular news glide grief rug craft soldier gap secret salute rose flush path treat issue jacket awful minimum eager attend wonder opinion
