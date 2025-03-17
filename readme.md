@@ -49,6 +49,8 @@ cored tx wasm instantiate $CODE_ID "$INIT" \
     -b block -y \
     --no-admin $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
+
+
 # Get the contract address
 cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]')
