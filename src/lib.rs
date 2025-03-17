@@ -50,11 +50,65 @@ pub struct Bid {
     pub timestamp: u64,
 }
 
+// Offer structure for make-offer functionality
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct Offer {
+    pub buyer: Addr,
+    pub token_id: String,
+    pub class_id: String,
+    pub price: Uint128,
+    pub denom: String,
+    pub expires_at: u64,
+}
+
+// Collection info with royalties
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct CollectionInfo {
+    pub owner: Addr,
+    pub name: String,
+    pub symbol: String,
+    pub description: String,
+    pub royalty_rate: Uint128, // In percentage (e.g., 5 for 5%)
+    pub royalty_address: Addr,
+    pub verified: bool,
+}
+
+// Activity type enum for tracking marketplace activity
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ActivityType {
+    List,
+    Unlist,
+    Sale,
+    Offer,
+    AcceptOffer,
+    CreateAuction,
+    PlaceBid,
+    EndAuction,
+    CancelAuction,
+}
+
+// Activity record structure
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct Activity {
+    pub activity_type: ActivityType,
+    pub token_id: String,
+    pub class_id: String,
+    pub from: Addr,
+    pub to: Option<Addr>,
+    pub price: Option<Uint128>,
+    pub denom: Option<String>,
+    pub timestamp: u64,
+}
+
 // Storage
 const STATE: Item<State> = Item::new("state");
 const LISTINGS: Map<(&str, &str), Listing> = Map::new("listings");
 const AUCTIONS: Map<(&str, &str), Auction> = Map::new("auctions");
 const AUCTION_BIDS: Map<(&str, &str), Vec<Bid>> = Map::new("auction_bids");
+const OFFERS: Map<(&str, &str, &str), Offer> = Map::new("offers"); // (class_id, token_id, buyer) -> Offer
+const COLLECTION_INFO: Map<&str, CollectionInfo> = Map::new("collection_info"); // class_id -> CollectionInfo
+const ACTIVITIES: Map<(&str, &str), Vec<Activity>> = Map::new("activities"); // (class_id, token_id) -> Vec<Activity>
 
 // Messages
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -120,6 +174,34 @@ pub enum ExecuteMsg {
         class_id: String,
         token_id: String,
     },
+    // New messages for offers and collection management
+    MakeOffer {
+        class_id: String,
+        token_id: String,
+        price: Uint128,
+        denom: String,
+        expires_in: u64, // Duration in seconds
+    },
+    CancelOffer {
+        class_id: String,
+        token_id: String,
+    },
+    AcceptOffer {
+        class_id: String,
+        token_id: String,
+        buyer: String,
+    },
+    UpdateCollectionInfo {
+        class_id: String,
+        name: Option<String>,
+        symbol: Option<String>,
+        description: Option<String>,
+        royalty_rate: Option<Uint128>,
+        royalty_address: Option<String>,
+    },
+    VerifyCollection {
+        class_id: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -145,6 +227,21 @@ pub enum QueryMsg {
     GetAuctionBids {
         class_id: String,
         token_id: String,
+    },
+    // New queries
+    GetOffers {
+        class_id: String,
+        token_id: String,
+    },
+    GetCollectionInfo {
+        class_id: String,
+    },
+    GetNftActivity {
+        class_id: String,
+        token_id: String,
+    },
+    GetUserOffers {
+        buyer: String,
     },
 }
 
@@ -177,6 +274,21 @@ pub struct AuctionsResponse {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct AuctionBidsResponse {
     pub bids: Vec<Bid>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct OffersResponse {
+    pub offers: Vec<Offer>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct CollectionInfoResponse {
+    pub info: Option<CollectionInfo>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct ActivityResponse {
+    pub activities: Vec<Activity>,
 }
 
 // Contract entry points
@@ -240,6 +352,21 @@ pub fn execute(
         ExecuteMsg::CancelAuction { class_id, token_id } => {
             execute_cancel_auction(deps, env, info, class_id, token_id)
         },
+        ExecuteMsg::MakeOffer { class_id, token_id, price, denom, expires_in } => {
+            execute_make_offer(deps, env, info, class_id, token_id, price, denom, expires_in)
+        },
+        ExecuteMsg::CancelOffer { class_id, token_id } => {
+            execute_cancel_offer(deps, env, info, class_id, token_id)
+        },
+        ExecuteMsg::AcceptOffer { class_id, token_id, buyer } => {
+            execute_accept_offer(deps, env, info, class_id, token_id, buyer)
+        },
+        ExecuteMsg::UpdateCollectionInfo { class_id, name, symbol, description, royalty_rate, royalty_address } => {
+            execute_update_collection_info(deps, env, info, class_id, name, symbol, description, royalty_rate, royalty_address)
+        },
+        ExecuteMsg::VerifyCollection { class_id } => {
+            execute_verify_collection(deps, env, info, class_id)
+        },
     }
 }
 
@@ -256,6 +383,10 @@ pub fn query(
         QueryMsg::GetAuction { class_id, token_id } => to_binary(&query_auction(deps, class_id, token_id)?),
         QueryMsg::GetAuctions { active_only } => to_binary(&query_auctions(deps, active_only)?),
         QueryMsg::GetAuctionBids { class_id, token_id } => to_binary(&query_auction_bids(deps, class_id, token_id)?),
+        QueryMsg::GetOffers { class_id, token_id } => to_binary(&query_offers(deps, class_id, token_id)?),
+        QueryMsg::GetCollectionInfo { class_id } => to_binary(&query_collection_info(deps, class_id)?),
+        QueryMsg::GetNftActivity { class_id, token_id } => to_binary(&query_nft_activity(deps, class_id, token_id)?),
+        QueryMsg::GetUserOffers { buyer } => to_binary(&query_user_offers(deps, buyer)?),
     }
 }
 
@@ -715,6 +846,281 @@ fn execute_cancel_auction(
         .add_attribute("token_id", token_id))
 }
 
+fn execute_make_offer(
+    deps: DepsMut<CoreumQueries>,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+    price: Uint128,
+    denom: String,
+    expires_in: u64,
+) -> StdResult<Response<CoreumMsg>> {
+    // Check if NFT exists and is not listed or in auction
+    if LISTINGS.may_load(deps.storage, (&class_id, &token_id))?.is_some() {
+        return Err(cosmwasm_std::StdError::generic_err("NFT is already listed for sale"));
+    }
+    if AUCTIONS.may_load(deps.storage, (&class_id, &token_id))?.is_some() {
+        return Err(cosmwasm_std::StdError::generic_err("NFT is in auction"));
+    }
+    
+    // Create offer
+    let offer = Offer {
+        buyer: info.sender.clone(),
+        token_id: token_id.clone(),
+        class_id: class_id.clone(),
+        price,
+        denom,
+        expires_at: env.block.time.seconds() + expires_in,
+    };
+    
+    // Save offer
+    OFFERS.save(deps.storage, (&class_id, &token_id, info.sender.as_ref()), &offer)?;
+    
+    // Record activity
+    let activity = Activity {
+        activity_type: ActivityType::Offer,
+        token_id: token_id.clone(),
+        class_id: class_id.clone(),
+        from: info.sender.clone(),
+        to: None,
+        price: Some(price),
+        denom: Some(offer.denom.clone()),
+        timestamp: env.block.time.seconds(),
+    };
+    
+    let mut activities = ACTIVITIES
+        .may_load(deps.storage, (&class_id, &token_id))?
+        .unwrap_or_default();
+    activities.push(activity);
+    ACTIVITIES.save(deps.storage, (&class_id, &token_id), &activities)?;
+    
+    Ok(Response::new()
+        .add_attribute("method", "make_offer")
+        .add_attribute("buyer", info.sender)
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id)
+        .add_attribute("price", price)
+        .add_attribute("expires_at", offer.expires_at.to_string()))
+}
+
+fn execute_cancel_offer(
+    deps: DepsMut<CoreumQueries>,
+    _env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+) -> StdResult<Response<CoreumMsg>> {
+    // Check if offer exists
+    let offer = OFFERS.may_load(deps.storage, (&class_id, &token_id, info.sender.as_ref()))?;
+    
+    let offer = match offer {
+        Some(o) => o,
+        None => return Err(cosmwasm_std::StdError::generic_err("Offer not found")),
+    };
+    
+    // Remove offer
+    OFFERS.remove(deps.storage, (&class_id, &token_id, info.sender.as_ref()));
+    
+    Ok(Response::new()
+        .add_attribute("method", "cancel_offer")
+        .add_attribute("buyer", info.sender)
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id))
+}
+
+fn execute_accept_offer(
+    deps: DepsMut<CoreumQueries>,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+    buyer: String,
+) -> StdResult<Response<CoreumMsg>> {
+    // Verify ownership
+    let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
+        class_id: class_id.clone(),
+        id: token_id.clone(),
+    }));
+    
+    let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
+    let owner_addr = deps.api.addr_validate(&owner_response.owner)?;
+    
+    if owner_addr != info.sender {
+        return Err(cosmwasm_std::StdError::generic_err("Only the owner can accept offers"));
+    }
+    
+    // Get and validate offer
+    let buyer_addr = deps.api.addr_validate(&buyer)?;
+    let offer = OFFERS.may_load(deps.storage, (&class_id, &token_id, buyer_addr.as_ref()))?;
+    
+    let offer = match offer {
+        Some(o) => o,
+        None => return Err(cosmwasm_std::StdError::generic_err("Offer not found")),
+    };
+    
+    // Check if offer has expired
+    if env.block.time.seconds() >= offer.expires_at {
+        return Err(cosmwasm_std::StdError::generic_err("Offer has expired"));
+    }
+    
+    let mut messages: Vec<CosmosMsg<CoreumMsg>> = vec![];
+    
+    // Calculate fees and royalties
+    let state = STATE.load(deps.storage)?;
+    let marketplace_fee = offer.price * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
+    
+    // Calculate royalties if collection info exists
+    let mut royalty_amount = Uint128::zero();
+    if let Some(collection_info) = COLLECTION_INFO.may_load(deps.storage, &class_id)? {
+        royalty_amount = offer.price * collection_info.royalty_rate / Uint128::from(100u8);
+        
+        // Add royalty payment message
+        if !royalty_amount.is_zero() {
+            messages.push(CosmosMsg::Bank(BankMsg::Send {
+                to_address: collection_info.royalty_address.to_string(),
+                amount: coins(royalty_amount.u128(), &offer.denom),
+            }));
+        }
+    }
+    
+    // Calculate final amount for seller
+    let seller_amount = offer.price - marketplace_fee - royalty_amount;
+    
+    // Transfer NFT to buyer
+    messages.push(CosmosMsg::Custom(CoreumMsg::NFT(nft::Msg::Send {
+        class_id: offer.class_id.clone(),
+        id: offer.token_id.clone(),
+        receiver: buyer_addr.to_string(),
+    })));
+    
+    // Send payment to seller
+    messages.push(CosmosMsg::Bank(BankMsg::Send {
+        to_address: info.sender.to_string(),
+        amount: coins(seller_amount.u128(), &offer.denom),
+    }));
+    
+    // Send marketplace fee
+    if !marketplace_fee.is_zero() {
+        messages.push(CosmosMsg::Bank(BankMsg::Send {
+            to_address: state.owner.to_string(),
+            amount: coins(marketplace_fee.u128(), &offer.denom),
+        }));
+    }
+    
+    // Record activity
+    let activity = Activity {
+        activity_type: ActivityType::AcceptOffer,
+        token_id: token_id.clone(),
+        class_id: class_id.clone(),
+        from: info.sender.clone(),
+        to: Some(buyer_addr.clone()),
+        price: Some(offer.price),
+        denom: Some(offer.denom.clone()),
+        timestamp: env.block.time.seconds(),
+    };
+    
+    let mut activities = ACTIVITIES
+        .may_load(deps.storage, (&class_id, &token_id))?
+        .unwrap_or_default();
+    activities.push(activity);
+    ACTIVITIES.save(deps.storage, (&class_id, &token_id), &activities)?;
+    
+    // Remove the accepted offer and any other offers for this NFT
+    OFFERS.remove(deps.storage, (&class_id, &token_id, buyer_addr.as_ref()));
+    
+    Ok(Response::new()
+        .add_messages(messages)
+        .add_attribute("method", "accept_offer")
+        .add_attribute("seller", info.sender)
+        .add_attribute("buyer", buyer_addr)
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id)
+        .add_attribute("price", offer.price)
+        .add_attribute("marketplace_fee", marketplace_fee)
+        .add_attribute("royalty_amount", royalty_amount))
+}
+
+fn execute_update_collection_info(
+    deps: DepsMut<CoreumQueries>,
+    _env: Env,
+    info: MessageInfo,
+    class_id: String,
+    name: Option<String>,
+    symbol: Option<String>,
+    description: Option<String>,
+    royalty_rate: Option<Uint128>,
+    royalty_address: Option<String>,
+) -> StdResult<Response<CoreumMsg>> {
+    // Load existing collection info or create new
+    let mut collection_info = COLLECTION_INFO.may_load(deps.storage, &class_id)?.unwrap_or(CollectionInfo {
+        owner: info.sender.clone(),
+        name: String::new(),
+        symbol: String::new(),
+        description: String::new(),
+        royalty_rate: Uint128::zero(),
+        royalty_address: info.sender.clone(),
+        verified: false,
+    });
+    
+    // Verify sender is collection owner
+    if collection_info.owner != info.sender {
+        return Err(cosmwasm_std::StdError::generic_err("Only collection owner can update info"));
+    }
+    
+    // Update fields if provided
+    if let Some(name) = name {
+        collection_info.name = name;
+    }
+    if let Some(symbol) = symbol {
+        collection_info.symbol = symbol;
+    }
+    if let Some(description) = description {
+        collection_info.description = description;
+    }
+    if let Some(royalty_rate) = royalty_rate {
+        // Validate royalty rate (e.g., max 10%)
+        if royalty_rate > Uint128::from(10u8) {
+            return Err(cosmwasm_std::StdError::generic_err("Royalty rate too high"));
+        }
+        collection_info.royalty_rate = royalty_rate;
+    }
+    if let Some(royalty_address) = royalty_address {
+        collection_info.royalty_address = deps.api.addr_validate(&royalty_address)?;
+    }
+    
+    // Save updated info
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
+    
+    Ok(Response::new()
+        .add_attribute("method", "update_collection_info")
+        .add_attribute("class_id", class_id))
+}
+
+fn execute_verify_collection(
+    deps: DepsMut<CoreumQueries>,
+    _env: Env,
+    info: MessageInfo,
+    class_id: String,
+) -> StdResult<Response<CoreumMsg>> {
+    // Load state to check if sender is marketplace owner
+    let state = STATE.load(deps.storage)?;
+    if info.sender != state.owner {
+        return Err(cosmwasm_std::StdError::generic_err("Only marketplace owner can verify collections"));
+    }
+    
+    // Load and update collection info
+    let mut collection_info = COLLECTION_INFO.may_load(deps.storage, &class_id)?
+        .ok_or_else(|| cosmwasm_std::StdError::generic_err("Collection info not found"))?;
+    
+    collection_info.verified = true;
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
+    
+    Ok(Response::new()
+        .add_attribute("method", "verify_collection")
+        .add_attribute("class_id", class_id))
+}
+
 // Query functions
 fn query_listings(deps: Deps<CoreumQueries>) -> StdResult<ListingsResponse> {
     let listings: Vec<Listing> = LISTINGS
@@ -765,6 +1171,43 @@ fn query_auction_bids(deps: Deps<CoreumQueries>, class_id: String, token_id: Str
         .unwrap_or_default();
     
     Ok(AuctionBidsResponse { bids })
+}
+
+fn query_offers(deps: Deps<CoreumQueries>, class_id: String, token_id: String) -> StdResult<OffersResponse> {
+    let offers: Vec<Offer> = OFFERS
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter(|item| {
+            item.map(|(_k, v)| v.class_id == class_id && v.token_id == token_id)
+        })
+        .map(|item| item.map(|(_k, v)| v))
+        .collect::<StdResult<Vec<Offer>>>()?;
+    
+    Ok(OffersResponse { offers })
+}
+
+fn query_collection_info(deps: Deps<CoreumQueries>, class_id: String) -> StdResult<CollectionInfoResponse> {
+    let info = COLLECTION_INFO.may_load(deps.storage, &class_id)?;
+    Ok(CollectionInfoResponse { info })
+}
+
+fn query_nft_activity(deps: Deps<CoreumQueries>, class_id: String, token_id: String) -> StdResult<ActivityResponse> {
+    let activities: Vec<Activity> = ACTIVITIES
+        .may_load(deps.storage, (&class_id, &token_id))?
+        .unwrap_or_default();
+    
+    Ok(ActivityResponse { activities })
+}
+
+fn query_user_offers(deps: Deps<CoreumQueries>, buyer: String) -> StdResult<OffersResponse> {
+    let offers: Vec<Offer> = OFFERS
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter(|item| {
+            item.map(|(_k, v)| v.buyer == buyer)
+        })
+        .map(|item| item.map(|(_k, v)| v))
+        .collect::<StdResult<Vec<Offer>>>()?;
+    
+    Ok(OffersResponse { offers })
 }
 
 // Helper functions - We're removing this function since nft::Query::Owner is not available
