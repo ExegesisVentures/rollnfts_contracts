@@ -1,0 +1,11 @@
+
+- address: testcore14r3e5rsx5qexwsggp7g6k33rjsmje77kz00gnl
+  name: wallet
+  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"Akz6dT+VdHO/ULlhmCXzCohWuNgwJvNZFoDfgRwnrkQh"}'
+  type: local
+
+
+**Important** write this mnemonic phrase in a safe place.
+It is the only way to recover your account if you ever forget your password.
+
+lab spell split control script come goose domain seat ranch picnic ramp success voyage hotel riot season amateur visa ramp sound sign uniform able
