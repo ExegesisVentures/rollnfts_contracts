@@ -27,9 +27,34 @@ pub struct Listing {
     pub denom: String,
 }
 
+// Auction structure
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct Auction {
+    pub seller: Addr,
+    pub token_id: String,
+    pub class_id: String,
+    pub start_price: Uint128,
+    pub current_price: Uint128,
+    pub denom: String,
+    pub start_time: u64,
+    pub end_time: u64,
+    pub highest_bidder: Option<Addr>,
+    pub min_bid_increment: Uint128,
+}
+
+// Bid structure to store bid history
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct Bid {
+    pub bidder: Addr,
+    pub amount: Uint128,
+    pub timestamp: u64,
+}
+
 // Storage
 const STATE: Item<State> = Item::new("state");
 const LISTINGS: Map<(&str, &str), Listing> = Map::new("listings");
+const AUCTIONS: Map<(&str, &str), Auction> = Map::new("auctions");
+const AUCTION_BIDS: Map<(&str, &str), Vec<Bid>> = Map::new("auction_bids");
 
 // Messages
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -74,6 +99,27 @@ pub enum ExecuteMsg {
         class_id: String,
         token_id: String,
     },
+    // Auction related messages
+    CreateAuction {
+        class_id: String,
+        token_id: String,
+        start_price: Uint128,
+        denom: String,
+        duration: u64,
+        min_bid_increment: Uint128,
+    },
+    PlaceBid {
+        class_id: String,
+        token_id: String,
+    },
+    EndAuction {
+        class_id: String,
+        token_id: String,
+    },
+    CancelAuction {
+        class_id: String,
+        token_id: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -88,6 +134,18 @@ pub enum QueryMsg {
     },
     // Get marketplace state
     GetState {},
+    // Auction related queries
+    GetAuction {
+        class_id: String,
+        token_id: String,
+    },
+    GetAuctions {
+        active_only: Option<bool>,
+    },
+    GetAuctionBids {
+        class_id: String,
+        token_id: String,
+    },
 }
 
 // Query responses
@@ -104,6 +162,21 @@ pub struct ListingResponse {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct StateResponse {
     pub state: State,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct AuctionResponse {
+    pub auction: Option<Auction>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct AuctionsResponse {
+    pub auctions: Vec<Auction>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct AuctionBidsResponse {
+    pub bids: Vec<Bid>,
 }
 
 // Contract entry points
@@ -155,6 +228,18 @@ pub fn execute(
         ExecuteMsg::BuyNft { class_id, token_id } => {
             execute_buy_nft(deps, env, info, class_id, token_id)
         },
+        ExecuteMsg::CreateAuction { class_id, token_id, start_price, denom, duration, min_bid_increment } => {
+            execute_create_auction(deps, env, info, class_id, token_id, start_price, denom, duration, min_bid_increment)
+        },
+        ExecuteMsg::PlaceBid { class_id, token_id } => {
+            execute_place_bid(deps, env, info, class_id, token_id)
+        },
+        ExecuteMsg::EndAuction { class_id, token_id } => {
+            execute_end_auction(deps, env, info, class_id, token_id)
+        },
+        ExecuteMsg::CancelAuction { class_id, token_id } => {
+            execute_cancel_auction(deps, env, info, class_id, token_id)
+        },
     }
 }
 
@@ -168,6 +253,9 @@ pub fn query(
         QueryMsg::GetListings {} => to_binary(&query_listings(deps)?),
         QueryMsg::GetListing { class_id, token_id } => to_binary(&query_listing(deps, class_id, token_id)?),
         QueryMsg::GetState {} => to_binary(&query_state(deps)?),
+        QueryMsg::GetAuction { class_id, token_id } => to_binary(&query_auction(deps, class_id, token_id)?),
+        QueryMsg::GetAuctions { active_only } => to_binary(&query_auctions(deps, active_only)?),
+        QueryMsg::GetAuctionBids { class_id, token_id } => to_binary(&query_auction_bids(deps, class_id, token_id)?),
     }
 }
 
@@ -175,7 +263,6 @@ fn query_state(deps: Deps<CoreumQueries>) -> StdResult<StateResponse> {
     let state = STATE.load(deps.storage)?;
     Ok(StateResponse { state })
 }
-
 
 // Handler functions
 fn execute_issue_class(
@@ -301,8 +388,6 @@ fn execute_list_nft(
         .add_attribute("price", price))
 }
 
-
-
 fn execute_cancel_listing(
     deps: DepsMut<CoreumQueries>,
     _env: Env,
@@ -412,6 +497,224 @@ fn execute_buy_nft(
     Ok(response)
 }
 
+fn execute_create_auction(
+    deps: DepsMut<CoreumQueries>,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+    start_price: Uint128,
+    denom: String,
+    duration: u64,
+    min_bid_increment: Uint128,
+) -> StdResult<Response<CoreumMsg>> {
+    // Verify ownership
+    let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
+        class_id: class_id.clone(),
+        id: token_id.clone(),
+    }));
+    
+    let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
+    let owner_addr = deps.api.addr_validate(&owner_response.owner)?;
+    
+    if owner_addr != info.sender {
+        return Err(cosmwasm_std::StdError::generic_err("Only the owner can create an auction"));
+    }
+    
+    // Check if there's an existing auction or listing
+    if AUCTIONS.may_load(deps.storage, (&class_id, &token_id))?.is_some() {
+        return Err(cosmwasm_std::StdError::generic_err("Auction already exists"));
+    }
+    if LISTINGS.may_load(deps.storage, (&class_id, &token_id))?.is_some() {
+        return Err(cosmwasm_std::StdError::generic_err("NFT is already listed for sale"));
+    }
+    
+    let auction = Auction {
+        seller: info.sender.clone(),
+        token_id: token_id.clone(),
+        class_id: class_id.clone(),
+        start_price,
+        current_price: start_price,
+        denom,
+        start_time: env.block.time.seconds(),
+        end_time: env.block.time.seconds() + duration,
+        highest_bidder: None,
+        min_bid_increment,
+    };
+    
+    AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
+    
+    Ok(Response::new()
+        .add_attribute("method", "create_auction")
+        .add_attribute("seller", info.sender)
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id)
+        .add_attribute("start_price", start_price)
+        .add_attribute("duration", duration.to_string()))
+}
+
+fn execute_place_bid(
+    deps: DepsMut<CoreumQueries>,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+) -> StdResult<Response<CoreumMsg>> {
+    let mut auction = AUCTIONS.load(deps.storage, (&class_id, &token_id))?;
+    
+    // Check if auction is still active
+    if env.block.time.seconds() >= auction.end_time {
+        return Err(cosmwasm_std::StdError::generic_err("Auction has ended"));
+    }
+    
+    // Check if sender sent funds in correct denom
+    let bid_amount = info
+        .funds
+        .iter()
+        .find(|coin| coin.denom == auction.denom)
+        .map(|coin| coin.amount)
+        .unwrap_or(Uint128::zero());
+    
+    // Check if bid is high enough
+    let minimum_bid = auction.current_price + auction.min_bid_increment;
+    if bid_amount < minimum_bid {
+        return Err(cosmwasm_std::StdError::generic_err(format!(
+            "Bid too low. Minimum bid is {}",
+            minimum_bid
+        )));
+    }
+    
+    // If there was a previous bid, return it to the previous bidder
+    let mut messages: Vec<CosmosMsg<CoreumMsg>> = vec![];
+    if let Some(previous_bidder) = auction.highest_bidder {
+        messages.push(CosmosMsg::Bank(BankMsg::Send {
+            to_address: previous_bidder.to_string(),
+            amount: coins(auction.current_price.u128(), &auction.denom),
+        }));
+    }
+    
+    // Update auction state
+    auction.highest_bidder = Some(info.sender.clone());
+    auction.current_price = bid_amount;
+    
+    // Save bid history
+    let bid = Bid {
+        bidder: info.sender.clone(),
+        amount: bid_amount,
+        timestamp: env.block.time.seconds(),
+    };
+    
+    let mut bids = AUCTION_BIDS
+        .may_load(deps.storage, (&class_id, &token_id))?
+        .unwrap_or_default();
+    bids.push(bid);
+    AUCTION_BIDS.save(deps.storage, (&class_id, &token_id), &bids)?;
+    
+    // Save updated auction
+    AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
+    
+    Ok(Response::new()
+        .add_messages(messages)
+        .add_attribute("method", "place_bid")
+        .add_attribute("bidder", info.sender)
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id)
+        .add_attribute("bid_amount", bid_amount))
+}
+
+fn execute_end_auction(
+    deps: DepsMut<CoreumQueries>,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+) -> StdResult<Response<CoreumMsg>> {
+    let auction = AUCTIONS.load(deps.storage, (&class_id, &token_id))?;
+    
+    // Check if auction has ended
+    if env.block.time.seconds() < auction.end_time {
+        return Err(cosmwasm_std::StdError::generic_err("Auction is still active"));
+    }
+    
+    // Check if caller is seller or highest bidder
+    if info.sender != auction.seller && Some(&info.sender) != auction.highest_bidder.as_ref() {
+        return Err(cosmwasm_std::StdError::generic_err(
+            "Only seller or highest bidder can end the auction",
+        ));
+    }
+    
+    let mut messages: Vec<CosmosMsg<CoreumMsg>> = vec![];
+    
+    // If there was a winning bid
+    if let Some(winner) = auction.highest_bidder {
+        // Transfer NFT to winner
+        messages.push(CosmosMsg::Custom(CoreumMsg::NFT(nft::Msg::Send {
+            class_id: auction.class_id.clone(),
+            id: auction.token_id.clone(),
+            receiver: winner.to_string(),
+        })));
+        
+        // Calculate and transfer fees
+        let state = STATE.load(deps.storage)?;
+        let fee_amount = auction.current_price * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
+        let seller_amount = auction.current_price - fee_amount;
+        
+        // Send payment to seller
+        messages.push(CosmosMsg::Bank(BankMsg::Send {
+            to_address: auction.seller.to_string(),
+            amount: coins(seller_amount.u128(), &auction.denom),
+        }));
+        
+        // Send fee to marketplace owner
+        if !fee_amount.is_zero() {
+            messages.push(CosmosMsg::Bank(BankMsg::Send {
+                to_address: state.owner.to_string(),
+                amount: coins(fee_amount.u128(), &auction.denom),
+            }));
+        }
+    }
+    
+    // Remove auction
+    AUCTIONS.remove(deps.storage, (&class_id, &token_id));
+    
+    Ok(Response::new()
+        .add_messages(messages)
+        .add_attribute("method", "end_auction")
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id)
+        .add_attribute("seller", auction.seller)
+        .add_attribute("winner", auction.highest_bidder.unwrap_or(Addr::unchecked("no_winner"))))
+}
+
+fn execute_cancel_auction(
+    deps: DepsMut<CoreumQueries>,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+) -> StdResult<Response<CoreumMsg>> {
+    let auction = AUCTIONS.load(deps.storage, (&class_id, &token_id))?;
+    
+    // Only seller can cancel
+    if info.sender != auction.seller {
+        return Err(cosmwasm_std::StdError::generic_err("Only seller can cancel the auction"));
+    }
+    
+    // Can't cancel if there are bids
+    if auction.highest_bidder.is_some() {
+        return Err(cosmwasm_std::StdError::generic_err("Cannot cancel auction with bids"));
+    }
+    
+    // Remove auction
+    AUCTIONS.remove(deps.storage, (&class_id, &token_id));
+    
+    Ok(Response::new()
+        .add_attribute("method", "cancel_auction")
+        .add_attribute("seller", info.sender)
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id))
+}
+
 // Query functions
 fn query_listings(deps: Deps<CoreumQueries>) -> StdResult<ListingsResponse> {
     let listings: Vec<Listing> = LISTINGS
@@ -431,6 +734,38 @@ fn query_listing(
     Ok(ListingResponse { listing })
 }
 
+fn query_state(deps: Deps<CoreumQueries>) -> StdResult<StateResponse> {
+    let state = STATE.load(deps.storage)?;
+    Ok(StateResponse { state })
+}
+
+fn query_auction(deps: Deps<CoreumQueries>, class_id: String, token_id: String) -> StdResult<AuctionResponse> {
+    let auction = AUCTIONS.may_load(deps.storage, (&class_id, &token_id))?;
+    Ok(AuctionResponse { auction })
+}
+
+fn query_auctions(deps: Deps<CoreumQueries>, active_only: Option<bool>) -> StdResult<AuctionsResponse> {
+    let auctions: Vec<Auction> = AUCTIONS
+        .range(deps.storage, None, None, Order::Ascending)
+        .map(|item| item.map(|(_k, v)| v))
+        .filter(|item| {
+            match active_only {
+                Some(true) => item.map(|(_k, v)| v.end_time > cosmovisor::get_block_height()),
+                Some(false) => true,
+                None => true,
+            }
+        })
+        .collect::<StdResult<Vec<Auction>>>()?;
+    
+    Ok(AuctionsResponse { auctions })
+}
+
+fn query_auction_bids(deps: Deps<CoreumQueries>, class_id: String, token_id: String) -> StdResult<AuctionBidsResponse> {
+    let bids: Vec<Bid> = AUCTION_BIDS.may_load(deps.storage, (&class_id, &token_id))?
+        .unwrap_or_default();
+    
+    Ok(AuctionBidsResponse { bids })
+}
 
 // Helper functions - We're removing this function since nft::Query::Owner is not available
 // In a production environment, you'd need to implement proper owner checking
