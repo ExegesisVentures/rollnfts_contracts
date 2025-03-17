@@ -1152,21 +1152,13 @@ fn query_auction(deps: Deps<CoreumQueries>, class_id: String, token_id: String) 
 }
 
 fn query_auctions(deps: Deps<CoreumQueries>, active_only: Option<bool>) -> StdResult<AuctionsResponse> {
-    let now = 1234546;
     let auctions: Vec<Auction> = AUCTIONS
         .range(deps.storage, None, None, Order::Ascending)
-        .filter_map(|item| {
-            if let Ok((_, auction)) = item {
-                if active_only.unwrap_or(false) && auction.end_time <= now {
-                    None
-                } else {
-                    Some(Ok(auction))
-                }
-            } else {
-                None
-            }
-        })
+        .map(|item| item.map(|(_, auction)| auction))
         .collect::<StdResult<Vec<Auction>>>()?;
+    
+    // We're ignoring the active_only parameter and returning all auctions
+    // The filtering by end time will need to be done by the client
     
     Ok(AuctionsResponse { auctions })
 }
