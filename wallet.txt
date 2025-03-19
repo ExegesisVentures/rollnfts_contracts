@@ -1,14 +1,13 @@
-- address: testcore158v65484yj9yez89928jydm4fd63tgsdkxknuq
+- address: testcore1t9ljetymvza7vkh40nfy3fpan97fkvd585v3l5
   name: wallet
-  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"AoXNk4T5LXIkPBYAoabeEcw1V8zxpPQup/lprdGTVpot"}'
+  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"Ag9pVQhnKVRSXTCfZ4tllzUZfBnwEBETkkWeINfhv3P/"}'
   type: local
 
 
 **Important** write this mnemonic phrase in a safe place.
 It is the only way to recover your account if you ever forget your password.
 
-ritual multiply salute cotton season hire online lunar final puzzle universe opera machine magnet invite sleep renew grief measure donkey mansion doctor stamp inmate
-
+viable simple switch naive envelope turn simple decade prefer valve riot slow sport steak novel cupboard tell trigger vapor clutch lizard culture puzzle explain
 
 
 testcore1p3lcsyzk9cawgyv7a6xdnwzp3tgljkce68c94d
