@@ -1,10 +1,10 @@
-- address: testcore1ukqktcmj53klnc5dt2jvpmyv3sydndvw50e6n9
+- address: testcore1h8qvv3e0ym476wwcz2hffzkythjk3tnf8puryn
   name: wallet
-  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"AvdMoBFtN1BqLMJGMeYJpTuTCryxUQzDYwihUqSWliNd"}'
+  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"A+pT2LX3RdcGN+eGyuFKSrOP7x2MXpdPUpu46OtzbM58"}'
   type: local
 
 
 **Important** write this mnemonic phrase in a safe place.
 It is the only way to recover your account if you ever forget your password.
 
-dice usual regular news glide grief rug craft soldier gap secret salute rose flush path treat issue jacket awful minimum eager attend wonder opinion
+swarm regret animal carry fox cactus silver pet tree bachelor word warm gravity trash urge correct vocal visual orphan fish recall embrace pencil blouse

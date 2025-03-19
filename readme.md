@@ -15,11 +15,11 @@ docker run --rm -v "$(pwd)":/code \
   cosmwasm/optimizer:0.15.0
 
 
-/// not sure if it should be here
 cored keys add wallet $COREUM_CHAIN_ID_ARGS
 
 
 //first fund the wallet on faucet then proceed
+https://docs.coreum.dev/docs/tools/faucet#faucet
 
 
 RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
@@ -62,4 +62,4 @@ echo "Contract address: $CONTRACT_ADDRESS"
 
 
 // contract address
-testcore109tj08876dszva2e02hay93jmk4hrars26tsse7hf5lzw2uzpdaqddkwvc
+testcore18cmuc2vv0044p9x0h5d8j6aay5q2vmhludzdfk395h9wr7jg006qejelp6
