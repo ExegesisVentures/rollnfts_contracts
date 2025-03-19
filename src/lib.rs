@@ -419,29 +419,31 @@ pub fn query(
 
 // Handler functions
 fn execute_issue_class(
-    _deps: DepsMut<CoreumQueries>,
+    deps: DepsMut<CoreumQueries>,
     _env: Env,
     info: MessageInfo,
     name: String,
     symbol: String,
     description: String,
-    uri: String,
-    uri_hash: String,
+    _uri: String,
+    _uri_hash: String,
 ) -> StdResult<Response<CoreumMsg>> {
-    // Use the coreum_wasm_sdk to issue a new NFT class
-    let msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::IssueClass {
+    let collection_info = CollectionInfo {
+        owner: info.sender.clone(),
         name,
-        symbol,
-        description: Some(description),
-        uri: Some(uri),
-        uri_hash: Some(uri_hash),
-        data: None,
-        features: Some(vec![0, 1]), // 0 for Burnable, 1 for Transferable
-        royalty_rate: Some("0.05".to_string()),
-    });
+        symbol: symbol.clone(),
+        description,
+        royalty_rate: Uint128::zero(),
+        royalty_address: info.sender.clone(),
+        verified: false,
+        floor_price: Uint128::zero(),
+        total_holders: 0,
+        total_volume: Uint128::zero(),
+    };
+
+    COLLECTION_INFO.save(deps.storage, &symbol, &collection_info)?;
 
     Ok(Response::new()
-        .add_message(msg)
         .add_attribute("method", "issue_class")
         .add_attribute("issuer", info.sender))
 }
@@ -507,18 +509,23 @@ fn execute_list_nft(
     price: Uint128,
     denom: String,
 ) -> StdResult<Response<CoreumMsg>> {
-    // For owner verification, use a direct query to the chain
+    // Verify ownership
     let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
         class_id: class_id.clone(),
         id: token_id.clone(),
     }));
     
     let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
-    
-    // Verify the sender is the owner
     let owner_addr = deps.api.addr_validate(&owner_response.owner)?;
     if owner_addr != info.sender {
         return Err(cosmwasm_std::StdError::generic_err("Only the owner can list this NFT"));
+    }
+    
+    // Update collection floor price
+    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+    if collection_info.floor_price.is_zero() || price < collection_info.floor_price {
+        collection_info.floor_price = price;
+        COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
     }
     
     // Create a new listing
@@ -626,6 +633,11 @@ fn execute_buy_nft(
         to_address: state.owner.to_string(),
         amount: coins(fee_amount.u128(), &listing.denom),
     });
+    
+    // Update collection total volume
+    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+    collection_info.total_volume += listing.price;
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
     
     // Remove the listing
     LISTINGS.remove(deps.storage, (&class_id, &token_id));

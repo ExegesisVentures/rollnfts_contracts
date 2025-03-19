@@ -41,10 +41,9 @@ cored q wasm code-info $CODE_ID $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
 
 
-# Create instantiation parameters for your marketplace
 INIT='{"marketplace_fee_percent": 5}'
 
-# Instantiate the contract
+
 cored tx wasm instantiate $CODE_ID "$INIT" \
     --from wallet \
     --label "NFT Marketplace" \
@@ -62,4 +61,4 @@ echo "Contract address: $CONTRACT_ADDRESS"
 
 
 // contract address
-testcore18cmuc2vv0044p9x0h5d8j6aay5q2vmhludzdfk395h9wr7jg006qejelp6
+testcore1ea7tjhq9a9rly4y8yx4s6hnvk8sd738cqj9telckaxpvwvxr7d0su5ng77
