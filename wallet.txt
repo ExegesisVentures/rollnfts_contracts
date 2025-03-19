@@ -1,15 +1,13 @@
-- address: testcore1lymnalgwns73pwjq287r8l4tk0kxfutf2rcce4
+- address: testcore158v65484yj9yez89928jydm4fd63tgsdkxknuq
   name: wallet
-  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"A9BjojG7iLdKSYrBFOzshcmM4phfAQeqvtZb1527Glts"}'
+  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"AoXNk4T5LXIkPBYAoabeEcw1V8zxpPQup/lprdGTVpot"}'
   type: local
 
 
 **Important** write this mnemonic phrase in a safe place.
 It is the only way to recover your account if you ever forget your password.
 
-erode word upper mango helmet cruel aware harvest benefit shadow illness fat tool shed cat rug report infant bring split nose join forward minute
-
-
+ritual multiply salute cotton season hire online lunar final puzzle universe opera machine magnet invite sleep renew grief measure donkey mansion doctor stamp inmate
 
 
 
