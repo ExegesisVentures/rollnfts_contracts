@@ -71,6 +71,9 @@ pub struct CollectionInfo {
     pub royalty_rate: Uint128, // In percentage (e.g., 5 for 5%)
     pub royalty_address: Addr,
     pub verified: bool,
+    pub floor_price: Uint128, // New field for floor price
+    pub total_holders: u64,   // New field for total holders
+    pub total_volume: Uint128, // New field for total volume
 }
 
 // Activity type enum for tracking marketplace activity
@@ -243,6 +246,9 @@ pub enum QueryMsg {
     GetUserOffers {
         buyer: String,
     },
+    GetCollectionsByOwner {
+        owner: String,
+    },
 }
 
 // Query responses
@@ -289,6 +295,21 @@ pub struct CollectionInfoResponse {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct ActivityResponse {
     pub activities: Vec<Activity>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct CollectionsResponse {
+    pub collections: Vec<CollectionDetails>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct CollectionDetails {
+    pub name: String,
+    pub symbol: String,
+    pub floor_price: Uint128,
+    pub total_holders: u64,
+    pub total_volume: Uint128,
+    pub nfts: Vec<String>, // List of NFT IDs
 }
 
 // Contract entry points
@@ -387,6 +408,7 @@ pub fn query(
         QueryMsg::GetCollectionInfo { class_id } => to_binary(&query_collection_info(deps, class_id)?),
         QueryMsg::GetNftActivity { class_id, token_id } => to_binary(&query_nft_activity(deps, class_id, token_id)?),
         QueryMsg::GetUserOffers { buyer } => to_binary(&query_user_offers(deps, buyer)?),
+        QueryMsg::GetCollectionsByOwner { owner } => to_binary(&query_collections_by_owner(deps, owner)?),
     }
 }
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -397,29 +419,31 @@ pub fn query(
 
 // Handler functions
 fn execute_issue_class(
-    _deps: DepsMut<CoreumQueries>,
+    deps: DepsMut<CoreumQueries>,
     _env: Env,
     info: MessageInfo,
     name: String,
     symbol: String,
     description: String,
-    uri: String,
-    uri_hash: String,
+    _uri: String,
+    _uri_hash: String,
 ) -> StdResult<Response<CoreumMsg>> {
-    // Use the coreum_wasm_sdk to issue a new NFT class
-    let msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::IssueClass {
+    let collection_info = CollectionInfo {
+        owner: info.sender.clone(),
         name,
-        symbol,
-        description: Some(description),
-        uri: Some(uri),
-        uri_hash: Some(uri_hash),
-        data: None,
-        features: Some(vec![0, 1]), // 0 for Burnable, 1 for Transferable
-        royalty_rate: Some("0.05".to_string()),
-    });
+        symbol: symbol.clone(),
+        description,
+        royalty_rate: Uint128::zero(),
+        royalty_address: info.sender.clone(),
+        verified: false,
+        floor_price: Uint128::zero(),
+        total_holders: 0,
+        total_volume: Uint128::zero(),
+    };
+
+    COLLECTION_INFO.save(deps.storage, &symbol, &collection_info)?;
 
     Ok(Response::new()
-        .add_message(msg)
         .add_attribute("method", "issue_class")
         .add_attribute("issuer", info.sender))
 }
@@ -485,18 +509,23 @@ fn execute_list_nft(
     price: Uint128,
     denom: String,
 ) -> StdResult<Response<CoreumMsg>> {
-    // For owner verification, use a direct query to the chain
+    // Verify ownership
     let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
         class_id: class_id.clone(),
         id: token_id.clone(),
     }));
     
     let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
-    
-    // Verify the sender is the owner
     let owner_addr = deps.api.addr_validate(&owner_response.owner)?;
     if owner_addr != info.sender {
         return Err(cosmwasm_std::StdError::generic_err("Only the owner can list this NFT"));
+    }
+    
+    // Update collection floor price
+    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+    if collection_info.floor_price.is_zero() || price < collection_info.floor_price {
+        collection_info.floor_price = price;
+        COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
     }
     
     // Create a new listing
@@ -604,6 +633,11 @@ fn execute_buy_nft(
         to_address: state.owner.to_string(),
         amount: coins(fee_amount.u128(), &listing.denom),
     });
+    
+    // Update collection total volume
+    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+    collection_info.total_volume += listing.price;
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
     
     // Remove the listing
     LISTINGS.remove(deps.storage, (&class_id, &token_id));
@@ -1062,6 +1096,9 @@ fn execute_update_collection_info(
         royalty_rate: Uint128::zero(),
         royalty_address: info.sender.clone(),
         verified: false,
+        floor_price: Uint128::zero(),
+        total_holders: 0,
+        total_volume: Uint128::zero(),
     });
     
     // Verify sender is collection owner
@@ -1222,6 +1259,39 @@ fn query_user_offers(deps: Deps<CoreumQueries>, buyer: String) -> StdResult<Offe
         .collect::<StdResult<Vec<Offer>>>()?;
     
     Ok(OffersResponse { offers })
+}
+
+fn query_collections_by_owner(deps: Deps<CoreumQueries>, owner: String) -> StdResult<CollectionsResponse> {
+    let owner_addr = deps.api.addr_validate(&owner)?;
+    let collections: Vec<CollectionDetails> = COLLECTION_INFO
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter_map(|item| {
+            if let Ok((_, collection_info)) = item {
+                if collection_info.owner == owner_addr {
+                    // Calculate floor price, total holders, total volume, and NFTs
+                    let floor_price = collection_info.floor_price;
+                    let total_holders = collection_info.total_holders;
+                    let total_volume = collection_info.total_volume;
+                    let nfts = vec![]; // Retrieve NFTs under this collection
+
+                    Some(Ok(CollectionDetails {
+                        name: collection_info.name,
+                        symbol: collection_info.symbol,
+                        floor_price,
+                        total_holders,
+                        total_volume,
+                        nfts,
+                    }))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        })
+        .collect::<StdResult<Vec<CollectionDetails>>>()?;
+
+    Ok(CollectionsResponse { collections })
 }
 
 // Helper functions - We're removing this function since nft::Query::Owner is not available
