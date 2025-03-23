@@ -283,8 +283,11 @@ fn execute_issue_class(
     uri: String,
     uri_hash: String,
 ) -> StdResult<Response<CoreumMsg>> {
-    // Generate a deterministic class_id based on the symbol and sender
-    let class_id = format!("{}-{}", symbol, info.sender);
+    // Convert the symbol to lowercase
+    let symbol_lowercase = symbol.to_lowercase();
+
+    // Generate a deterministic class_id based on the lowercase symbol and sender
+    let class_id = format!("{}-{}", symbol_lowercase, info.sender);
 
     // Create the message to issue a new NFT class
     let issue_class_msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::IssueClass {
