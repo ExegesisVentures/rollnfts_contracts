@@ -315,6 +315,9 @@ fn execute_issue_class(
     // Save the collection info using the class_id as the key
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
+    // Log the creation of the collection
+    deps.api.debug(&format!("Collection created with class_id: {}", class_id));
+
     // Return the response with the class_id and collection details
     Ok(Response::new()
         .add_message(issue_class_msg)
