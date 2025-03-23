@@ -61,7 +61,4 @@ echo "Contract address: $CONTRACT_ADDRESS"
 
 
 // contract address
-testcore1npuhpttvd3z3p5w6x3f3s4z055wdzwwpghdg5x2mapvt99mrgzhqj067xs
-
-// wallet address
-testcore1z60tl5mycte38ql68rtdq57k30uuaqna062cag
+testcore1qp7ea0n86csna69kv0hh2j3524rf7v9waq3y3lv7dvv89j7f5kasmupme4

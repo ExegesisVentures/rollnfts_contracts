@@ -58,6 +58,7 @@ const STATE: Item<State> = Item::new("state");
 const LISTINGS: Map<(&str, &str), Listing> = Map::new("listings");
 const COLLECTION_INFO: Map<&str, CollectionInfo> = Map::new("collection_info");
 const TEMP_CLASS_ISSUANCE: Item<ClassIssuanceInfo> = Item::new("temp_class_issuance");
+const NFTS: Map<(&str, &str), NftInfo> = Map::new("nfts");
 
 // Reply IDs
 const ISSUE_CLASS_REPLY_ID: u64 = 1;
@@ -131,6 +132,8 @@ pub enum QueryMsg {
     GetCollections {},
     GetDetailedCollections {},  // New query for detailed collections
     GetNftDetails { class_id: String, token_id: String },  // New query for NFT details
+    GetAllNfts {},  // New query for all NFTs
+    GetNftsByOwner { owner: String },  // New query for NFTs by owner
 }
 
 // Query responses
@@ -309,6 +312,8 @@ pub fn query(
         QueryMsg::GetCollections {} => to_binary(&query_collections(deps)?),
         QueryMsg::GetDetailedCollections {} => to_binary(&query_detailed_collections(deps)?),
         QueryMsg::GetNftDetails { class_id, token_id } => to_binary(&query_nft_details(deps, class_id, token_id)?),
+        QueryMsg::GetAllNfts {} => to_binary(&query_all_nfts(deps)?),
+        QueryMsg::GetNftsByOwner { owner } => to_binary(&query_nfts_by_owner(deps, owner)?),
     }
 }
 
@@ -346,9 +351,9 @@ fn execute_issue_class(
         data: None,
     });
 
-    // Create the collection info with default values
+    // Create the collection info with default values, using the caller's address as the owner
     let collection_info = CollectionInfo {
-        owner: info.sender.clone(),
+        owner: info.sender.clone(),  // Set the owner to the caller's address
         name: name.clone(),
         symbol: symbol.clone(),
         description: description.clone(),
@@ -386,10 +391,8 @@ fn execute_mint_nft(
     uri_hash: String,
     recipient: Option<String>,
 ) -> StdResult<Response<CoreumMsg>> {
-    let recipient_addr = match recipient {
-        Some(addr) => deps.api.addr_validate(&addr)?,
-        None => info.sender.clone(),
-    };
+    // Always set the recipient to the sender's address
+    let recipient_addr = info.sender.clone();
     
     let token_id = format!("nft-{}", uri_hash.chars().take(8).collect::<String>());
     
@@ -404,11 +407,11 @@ fn execute_mint_nft(
     let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
     
     // Check if the recipient is a new holder
-    let is_new_holder = LISTINGS
+    let is_new_holder = NFTS
         .range(deps.storage, None, None, Order::Ascending)
         .filter(|item| {
-            if let Ok((_, listing)) = item {
-                listing.seller == recipient_addr
+            if let Ok(((_, _), nft_info)) = item {
+                nft_info.class_id == class_id && nft_info.token_id == token_id && nft_info.price.is_none()
             } else {
                 false
             }
@@ -421,24 +424,23 @@ fn execute_mint_nft(
 
     collection_info.total_nfts += 1;
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
+
+    // Save the NFT to the NFTS map
+    let nft_info = NftInfo {
+        class_id: class_id.clone(),
+        token_id: token_id.clone(),
+        price: None,
+        denom: None,
+    };
+    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
     
-    let mut response = Response::new()
+    let response = Response::new()
         .add_message(mint_msg)
         .add_attribute("method", "mint_nft")
         .add_attribute("class_id", class_id.clone())
         .add_attribute("token_id", token_id.clone())
-        .add_attribute("minter", info.sender.clone());
-    
-    if recipient_addr != info.sender {
-        let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
-            class_id,
-            id: token_id,
-            receiver: recipient_addr.to_string(),
-        });
-        response = response.add_message(transfer_msg);
-    }
-    
-    response = response.add_attribute("recipient", recipient_addr);
+        .add_attribute("minter", info.sender.clone())
+        .add_attribute("recipient", recipient_addr);
     
     Ok(response)
 }
@@ -780,4 +782,51 @@ fn query_nft_details(
         nfts_in_collection,
         listing,
     })
+}
+
+fn query_all_nfts(deps: Deps<CoreumQueries>) -> StdResult<Vec<NftInfo>> {
+    let nfts: Vec<NftInfo> = NFTS
+        .range(deps.storage, None, None, Order::Ascending)
+        .map(|item| {
+            let ((class_id, token_id), mut nft_info) = item?;
+            if let Some(listing) = LISTINGS.may_load(deps.storage, (&class_id, &token_id))? {
+                nft_info.price = Some(listing.price);
+                nft_info.denom = Some(listing.denom);
+            }
+            Ok(nft_info)
+        })
+        .collect::<StdResult<Vec<NftInfo>>>()?;
+
+    Ok(nfts)
+}
+
+fn query_nfts_by_owner(deps: Deps<CoreumQueries>, owner: String) -> StdResult<Vec<NftInfo>> {
+    let owner_addr = deps.api.addr_validate(&owner)?;
+
+    let nfts: Vec<NftInfo> = NFTS
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter_map(|item| {
+            if let Ok(((class_id, token_id), mut nft_info)) = item {
+                // Query the owner of the NFT
+                let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
+                    class_id: class_id.clone(),
+                    id: token_id.clone(),
+                }));
+
+                if let Ok(owner_response) = deps.querier.query::<nft::OwnerResponse>(&query_msg) {
+                    if owner_response.owner == owner_addr {
+                        // Check if the NFT is listed
+                        if let Some(listing) = LISTINGS.may_load(deps.storage, (&class_id, &token_id)).ok().flatten() {
+                            nft_info.price = Some(listing.price);
+                            nft_info.denom = Some(listing.denom);
+                        }
+                        return Some(Ok(nft_info));
+                    }
+                }
+            }
+            None
+        })
+        .collect::<StdResult<Vec<NftInfo>>>()?;
+
+    Ok(nfts)
 }
