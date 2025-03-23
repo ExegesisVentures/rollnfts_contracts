@@ -278,7 +278,7 @@ fn query_state(deps: Deps<CoreumQueries>) -> StdResult<StateResponse> {
 // Handler functions
 fn execute_issue_class(
     deps: DepsMut<CoreumQueries>,
-    _env: Env,
+    env: Env,
     info: MessageInfo,
     name: String,
     symbol: String,
@@ -289,8 +289,8 @@ fn execute_issue_class(
     // Convert the symbol to lowercase
     let symbol_lowercase = symbol.to_lowercase();
 
-    // Generate a deterministic class_id based on the lowercase symbol and the caller's wallet address
-    let class_id = format!("{}-{}", symbol_lowercase, info.sender);
+    // Use the contract address and the lowercase symbol to generate a unique class_id
+    let class_id = format!("{}-{}", symbol_lowercase, env.contract.address);
 
     // Create the message to issue a new NFT class
     let issue_class_msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::IssueClass {
