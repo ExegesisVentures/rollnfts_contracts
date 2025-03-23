@@ -105,6 +105,12 @@ pub enum ExecuteMsg {
         class_id: String,
         token_id: String,
     },
+    // Transfer an NFT
+    TransferNft {
+        class_id: String,
+        token_id: String,
+        recipient: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -223,6 +229,9 @@ pub fn execute(
         },
         ExecuteMsg::BuyNft { class_id, token_id } => {
             execute_buy_nft(deps, env, info, class_id, token_id)
+        },
+        ExecuteMsg::TransferNft { class_id, token_id, recipient } => {
+            execute_transfer_nft(deps, env, info, class_id, token_id, recipient)
         },
     }
 }
@@ -393,9 +402,23 @@ fn execute_mint_nft(
     });
     
     let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
-    if !collection_info.owner.eq(&recipient_addr) {
+    
+    // Check if the recipient is a new holder
+    let is_new_holder = LISTINGS
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter(|item| {
+            if let Ok((_, listing)) = item {
+                listing.seller == recipient_addr
+            } else {
+                false
+            }
+        })
+        .count() == 0;
+
+    if is_new_holder {
         collection_info.total_holders += 1;
     }
+
     collection_info.total_nfts += 1;
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
     
@@ -571,6 +594,70 @@ fn execute_buy_nft(
     Ok(response)
 }
 
+fn execute_transfer_nft(
+    deps: DepsMut<CoreumQueries>,
+    _env: Env,
+    info: MessageInfo,
+    class_id: String,
+    token_id: String,
+    recipient: String,
+) -> StdResult<Response<CoreumMsg>> {
+    let recipient_addr = deps.api.addr_validate(&recipient)?;
+
+    // Load the listing to get the current owner
+    let listing = LISTINGS.load(deps.storage, (&class_id, &token_id))?;
+
+    // Check if the recipient is a new holder
+    let is_new_holder = LISTINGS
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter(|item| {
+            if let Ok((_, listing)) = item {
+                listing.seller == recipient_addr
+            } else {
+                false
+            }
+        })
+        .count() == 0;
+
+    // Check if the current owner will no longer hold any NFTs
+    let is_old_holder_empty = LISTINGS
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter(|item| {
+            if let Ok((_, listing)) = item {
+                listing.seller == listing.seller
+            } else {
+                false
+            }
+        })
+        .count() == 1; // Only this NFT is held
+
+    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+
+    if is_new_holder {
+        collection_info.total_holders += 1;
+    }
+
+    if is_old_holder_empty {
+        collection_info.total_holders -= 1;
+    }
+
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
+
+    // Transfer the NFT
+    let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
+        class_id: class_id.clone(),
+        id: token_id.clone(),
+        receiver: recipient_addr.to_string(),
+    });
+
+    Ok(Response::new()
+        .add_message(transfer_msg)
+        .add_attribute("method", "transfer_nft")
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id)
+        .add_attribute("recipient", recipient))
+}
+
 // Query functions
 fn query_listings(deps: Deps<CoreumQueries>) -> StdResult<ListingsResponse> {
     let listings: Vec<Listing> = LISTINGS
@@ -622,20 +709,29 @@ fn query_collections(deps: Deps<CoreumQueries>) -> StdResult<CollectionsResponse
 fn query_detailed_collections(deps: Deps<CoreumQueries>) -> StdResult<DetailedCollectionsResponse> {
     let mut collections_map: std::collections::HashMap<String, CollectionWithDetails> = std::collections::HashMap::new();
 
-    for item in LISTINGS.range(deps.storage, None, None, Order::Ascending) {
-        let (_, listing) = item?;
-        let collection_info = COLLECTION_INFO.load(deps.storage, &listing.class_id)?;
+    // Iterate over all collections
+    for item in COLLECTION_INFO.range(deps.storage, None, None, Order::Ascending) {
+        let (class_id, collection_info) = item?;
 
-        let collection_entry = collections_map.entry(listing.class_id.clone()).or_insert_with(|| CollectionWithDetails {
+        // Gather all NFTs in the collection
+        let nfts_in_collection: Vec<NftInfo> = LISTINGS
+            .prefix(&class_id)
+            .range(deps.storage, None, None, Order::Ascending)
+            .map(|item| {
+                let (_, listing) = item?;
+                Ok(NftInfo {
+                    class_id: listing.class_id,
+                    token_id: listing.token_id,
+                    price: Some(listing.price),
+                    denom: Some(listing.denom),
+                })
+            })
+            .collect::<StdResult<Vec<NftInfo>>>()?;
+
+        // Add the collection and its NFTs to the map
+        collections_map.insert(class_id.clone(), CollectionWithDetails {
             collection_info: collection_info.clone(),
-            nfts: vec![],
-        });
-
-        collection_entry.nfts.push(NftInfo {
-            class_id: listing.class_id,
-            token_id: listing.token_id,
-            price: Some(listing.price),
-            denom: Some(listing.denom),
+            nfts: nfts_in_collection,
         });
     }
 
