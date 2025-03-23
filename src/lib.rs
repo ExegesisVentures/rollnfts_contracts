@@ -545,22 +545,20 @@ fn query_listing(
 
 fn query_collections_by_owner(deps: Deps<CoreumQueries>, owner: String) -> StdResult<CollectionsResponse> {
     let owner_addr = deps.api.addr_validate(&owner)?;
-    
-    let mut collections = Vec::new();
-    
-    // Iterate through all collections and collect those owned by the specified address
-    let all_collections_iter = COLLECTION_INFO.range(deps.storage, None, None, Order::Ascending);
-    
-    for item in all_collections_iter {
-        match item {
-            Ok((_, collection)) => {
-                if collection.owner == owner_addr {
-                    collections.push(collection);
+    let collections: Vec<CollectionInfo> = COLLECTION_INFO
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter_map(|item| {
+            if let Ok((_, collection_info)) = item {
+                if collection_info.owner == owner_addr {
+                    Some(Ok(collection_info))
+                } else {
+                    None
                 }
+            } else {
+                None
             }
-            Err(e) => return Err(e),
-        }
-    }
-    
+        })
+        .collect::<StdResult<Vec<CollectionInfo>>>()?;
+
     Ok(CollectionsResponse { collections })
 }
