@@ -1,1 +1,1 @@
-66df1d7956bf5b855818bc7c31f329ee8a35c2c968da6cb69297b3cb56629daf  coreum_nft_marketplace.wasm
+bd17acc0dc866d652caf0d95bc60007fc531f5e612057f73fee26af1ce2fef14  coreum_nft_marketplace.wasm

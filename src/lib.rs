@@ -229,7 +229,8 @@ fn handle_issue_class_reply(deps: DepsMut<CoreumQueries>, msg: Reply) -> StdResu
 
     Ok(Response::new()
         .add_attribute("method", "handle_issue_class_reply")
-        .add_attribute("class_id", class_id))
+        .add_attribute("class_id", class_id)
+        .add_attribute("owner", class_info.owner.to_string()))
 }
 
 fn find_class_id_from_events(msg: &Reply) -> StdResult<String> {
@@ -282,6 +283,10 @@ fn execute_issue_class(
     uri: String,
     uri_hash: String,
 ) -> StdResult<Response<CoreumMsg>> {
+    // Generate a deterministic class_id based on the symbol and sender
+    let class_id = format!("{}-{}", symbol, info.sender);
+
+    // Create the message to issue a new NFT class
     let issue_class_msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::IssueClass {
         features: Some(vec![]),
         royalty_rate: Some(Uint128::zero().to_string()),
@@ -292,26 +297,30 @@ fn execute_issue_class(
         uri_hash: Some(uri_hash.clone()),
         data: None,
     });
-    
-    let temp_info = ClassIssuanceInfo {
+
+    // Create the collection info with default values
+    let collection_info = CollectionInfo {
         owner: info.sender.clone(),
         name: name.clone(),
         symbol: symbol.clone(),
         description: description.clone(),
+        royalty_rate: Uint128::zero(),
+        royalty_address: info.sender.clone(),
+        verified: false,
+        floor_price: Uint128::zero(),
+        total_holders: 0,
+        total_volume: Uint128::zero(),
     };
-    TEMP_CLASS_ISSUANCE.save(deps.storage, &temp_info)?;
-    
-    let submsg = SubMsg {
-        id: ISSUE_CLASS_REPLY_ID,
-        msg: issue_class_msg.into(),
-        gas_limit: None,
-        reply_on: ReplyOn::Success,
-    };
-    
+
+    // Save the collection info using the class_id as the key
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
+
+    // Return the response with the class_id and collection details
     Ok(Response::new()
-        .add_submessage(submsg)
+        .add_message(issue_class_msg)
         .add_attribute("method", "issue_class")
-        .add_attribute("issuer", info.sender))
+        .add_attribute("issuer", info.sender)
+        .add_attribute("class_id", class_id))
 }
 
 fn execute_mint_nft(

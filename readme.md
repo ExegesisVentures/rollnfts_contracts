@@ -17,7 +17,6 @@ docker run --rm -v "$(pwd)":/code \
 
 cored keys add wallet $COREUM_CHAIN_ID_ARGS
 
-export WALLET_ADDRESS=$(cored keys show wallet $COREUM_CHAIN_ID_ARGS)
 
 
 //first fund the wallet on faucet then proceed
@@ -55,14 +54,14 @@ cored tx wasm instantiate $CODE_ID "$INIT" \
 
 
 cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
-CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]')export WALLET_NAME=
+CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]')
 echo "Contract address: $CONTRACT_ADDRESS"
 
 
 
 
 // contract address
-testcore1nns2lsd0qtkqgacxm0dc58c55haffqvfs82zwrqj8yze4qgu6v4s78zltm
+testcore1k3skm2m5camch6z6unufh33u20l83arxwatk8hvz8s0alkhk6crs097c34
 
 // wallet address
-testcore1ymve7ylnlhk0c3fc95u2zs79fydth9k6vp3c2l
+testcore10wqufhm295ak7dry9s5thvz9ruuy2cd3jstfp8
