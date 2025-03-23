@@ -81,6 +81,42 @@
         }
       },
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "get_detailed_collections"
+      ],
+      "properties": {
+        "get_detailed_collections": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "get_nft_details"
+      ],
+      "properties": {
+        "get_nft_details": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "token_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "token_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
     }
   ]
 }

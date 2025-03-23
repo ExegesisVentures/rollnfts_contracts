@@ -41,6 +41,7 @@ pub struct CollectionInfo {
     pub floor_price: Uint128,
     pub total_holders: u64,
     pub total_volume: Uint128,
+    pub total_nfts: u64,
 }
 
 // Temporary storage for class creation
@@ -122,6 +123,8 @@ pub enum QueryMsg {
     GetCollectionsByOwner { owner: String },
     // Get all collections
     GetCollections {},
+    GetDetailedCollections {},  // New query for detailed collections
+    GetNftDetails { class_id: String, token_id: String },  // New query for NFT details
 }
 
 // Query responses
@@ -143,6 +146,33 @@ pub struct StateResponse {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct CollectionsResponse {
     pub collections: Vec<CollectionInfo>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct NftInfo {
+    pub class_id: String,
+    pub token_id: String,
+    pub price: Option<Uint128>,
+    pub denom: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct CollectionWithDetails {
+    pub collection_info: CollectionInfo,
+    pub nfts: Vec<NftInfo>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct DetailedCollectionsResponse {
+    pub collections: Vec<CollectionWithDetails>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct NftDetailsResponse {
+    pub nft_info: NftInfo,
+    pub collection_info: CollectionInfo,
+    pub nfts_in_collection: Vec<NftInfo>,
+    pub listing: Option<Listing>,
 }
 
 // Contract entry points
@@ -224,6 +254,7 @@ fn handle_issue_class_reply(deps: DepsMut<CoreumQueries>, msg: Reply) -> StdResu
         floor_price: Uint128::zero(),
         total_holders: 0,
         total_volume: Uint128::zero(),
+        total_nfts: 0,
     };
 
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
@@ -267,6 +298,8 @@ pub fn query(
         QueryMsg::GetState {} => to_binary(&query_state(deps)?),
         QueryMsg::GetCollectionsByOwner { owner } => to_binary(&query_collections_by_owner(deps, owner)?),
         QueryMsg::GetCollections {} => to_binary(&query_collections(deps)?),
+        QueryMsg::GetDetailedCollections {} => to_binary(&query_detailed_collections(deps)?),
+        QueryMsg::GetNftDetails { class_id, token_id } => to_binary(&query_nft_details(deps, class_id, token_id)?),
     }
 }
 
@@ -316,6 +349,7 @@ fn execute_issue_class(
         floor_price: Uint128::zero(),
         total_holders: 0,
         total_volume: Uint128::zero(),
+        total_nfts: 0,
     };
 
     // Save the collection info using the class_id as the key
@@ -362,6 +396,7 @@ fn execute_mint_nft(
     if !collection_info.owner.eq(&recipient_addr) {
         collection_info.total_holders += 1;
     }
+    collection_info.total_nfts += 1;
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
     
     let mut response = Response::new()
@@ -513,6 +548,9 @@ fn execute_buy_nft(
 
     let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
     collection_info.total_volume += listing.price;
+    if collection_info.floor_price.is_zero() || listing.price < collection_info.floor_price {
+        collection_info.floor_price = listing.price;
+    }
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
     let mut response = Response::new()
@@ -579,4 +617,71 @@ fn query_collections(deps: Deps<CoreumQueries>) -> StdResult<CollectionsResponse
         .collect::<StdResult<Vec<CollectionInfo>>>()?;
 
     Ok(CollectionsResponse { collections })
+}
+
+fn query_detailed_collections(deps: Deps<CoreumQueries>) -> StdResult<DetailedCollectionsResponse> {
+    let mut collections_map: std::collections::HashMap<String, CollectionWithDetails> = std::collections::HashMap::new();
+
+    for item in LISTINGS.range(deps.storage, None, None, Order::Ascending) {
+        let (_, listing) = item?;
+        let collection_info = COLLECTION_INFO.load(deps.storage, &listing.class_id)?;
+
+        let collection_entry = collections_map.entry(listing.class_id.clone()).or_insert_with(|| CollectionWithDetails {
+            collection_info: collection_info.clone(),
+            nfts: vec![],
+        });
+
+        collection_entry.nfts.push(NftInfo {
+            class_id: listing.class_id,
+            token_id: listing.token_id,
+            price: Some(listing.price),
+            denom: Some(listing.denom),
+        });
+    }
+
+    let collections: Vec<CollectionWithDetails> = collections_map.into_iter().map(|(_, v)| v).collect();
+
+    Ok(DetailedCollectionsResponse { collections })
+}
+
+fn query_nft_details(
+    deps: Deps<CoreumQueries>,
+    class_id: String,
+    token_id: String,
+) -> StdResult<NftDetailsResponse> {
+    // Load the collection info
+    let collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+
+    // Load the listing info if it exists
+    let listing = LISTINGS.may_load(deps.storage, (&class_id, &token_id))?;
+
+    // Create the NFT info
+    let nft_info = NftInfo {
+        class_id: class_id.clone(),
+        token_id: token_id.clone(),
+        price: listing.as_ref().map(|l| l.price),
+        denom: listing.as_ref().map(|l| l.denom.clone()),
+    };
+
+    // Gather all NFTs in the collection
+    let nfts_in_collection: Vec<NftInfo> = LISTINGS
+        .prefix(&class_id)
+        .range(deps.storage, None, None, Order::Ascending)
+        .map(|item| {
+            let (_, listing) = item?;
+            Ok(NftInfo {
+                class_id: listing.class_id,
+                token_id: listing.token_id,
+                price: Some(listing.price),
+                denom: Some(listing.denom),
+            })
+        })
+        .collect::<StdResult<Vec<NftInfo>>>()?;
+
+    Ok(NftDetailsResponse {
+        nft_info,
+        collection_info,
+        nfts_in_collection,
+        listing,
+    })
 }
