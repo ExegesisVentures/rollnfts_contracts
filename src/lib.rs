@@ -120,6 +120,8 @@ pub enum QueryMsg {
     GetState {},
     // Get collections by owner
     GetCollectionsByOwner { owner: String },
+    // Get all collections
+    GetCollections {},
 }
 
 // Query responses
@@ -264,6 +266,7 @@ pub fn query(
         QueryMsg::GetListing { class_id, token_id } => to_binary(&query_listing(deps, class_id, token_id)?),
         QueryMsg::GetState {} => to_binary(&query_state(deps)?),
         QueryMsg::GetCollectionsByOwner { owner } => to_binary(&query_collections_by_owner(deps, owner)?),
+        QueryMsg::GetCollections {} => to_binary(&query_collections(deps)?),
     }
 }
 
@@ -286,7 +289,7 @@ fn execute_issue_class(
     // Convert the symbol to lowercase
     let symbol_lowercase = symbol.to_lowercase();
 
-    // Generate a deterministic class_id based on the lowercase symbol and sender
+    // Generate a deterministic class_id based on the lowercase symbol and the caller's wallet address
     let class_id = format!("{}-{}", symbol_lowercase, info.sender);
 
     // Create the message to issue a new NFT class
@@ -564,6 +567,15 @@ fn query_collections_by_owner(deps: Deps<CoreumQueries>, owner: String) -> StdRe
                 None
             }
         })
+        .collect::<StdResult<Vec<CollectionInfo>>>()?;
+
+    Ok(CollectionsResponse { collections })
+}
+
+fn query_collections(deps: Deps<CoreumQueries>) -> StdResult<CollectionsResponse> {
+    let collections: Vec<CollectionInfo> = COLLECTION_INFO
+        .range(deps.storage, None, None, Order::Ascending)
+        .map(|item| item.map(|(_, collection_info)| collection_info))
         .collect::<StdResult<Vec<CollectionInfo>>>()?;
 
     Ok(CollectionsResponse { collections })
