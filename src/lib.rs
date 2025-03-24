@@ -1,6 +1,6 @@
 use cosmwasm_std::{
     to_binary, Binary, Deps, DepsMut, Env, MessageInfo, Response, StdResult,
-    Uint128, CosmosMsg, Addr, entry_point, Order, BankMsg, coins, SubMsg, Reply, ReplyOn,
+    Uint128, CosmosMsg, Addr, entry_point, Order, BankMsg, coins, Reply,
     StdError,
 };
 use coreum_wasm_sdk::{
@@ -35,6 +35,8 @@ pub struct CollectionInfo {
     pub name: String,
     pub symbol: String,
     pub description: String,
+    pub uri: String,
+    pub uri_hash: String,
     pub royalty_rate: Uint128,
     pub royalty_address: Addr,
     pub verified: bool,
@@ -67,6 +69,8 @@ pub struct ClassIssuanceInfo {
     pub name: String,
     pub symbol: String,
     pub description: String,
+    pub uri: String,
+    pub uri_hash: String,
 }
 
 // Storage
@@ -323,6 +327,8 @@ fn handle_issue_class_reply(deps: DepsMut<CoreumQueries>, msg: Reply) -> StdResu
         name: class_info.name,
         symbol: class_info.symbol,
         description: class_info.description,
+        uri: class_info.uri,
+        uri_hash: class_info.uri_hash,
         royalty_rate: Uint128::zero(),
         royalty_address: class_info.owner.clone(),
         verified: false,
@@ -348,6 +354,9 @@ fn handle_issue_class_reply(deps: DepsMut<CoreumQueries>, msg: Reply) -> StdResu
 fn find_class_id_from_events(msg: &Reply) -> StdResult<String> {
     if let Some(result) = msg.result.clone().into_result().ok() {
         for event in result.events {
+            // Log the event for debugging
+            println!("Event: {:?}", event);
+
             if event.ty == "coreum.asset.nft.v1.EventClassIssued" {
                 for attr in event.attributes {
                     if attr.key == "class_id" {
@@ -363,7 +372,7 @@ fn find_class_id_from_events(msg: &Reply) -> StdResult<String> {
 
 fn execute_issue_class(
     deps: DepsMut<CoreumQueries>,
-    env: Env,
+    _env: Env,
     info: MessageInfo,
     name: String,
     symbol: String,
@@ -372,7 +381,7 @@ fn execute_issue_class(
     uri_hash: String,
 ) -> StdResult<Response<CoreumMsg>> {
     let symbol_lowercase = symbol.to_lowercase();
-    let class_id = format!("{}-{}", symbol_lowercase, env.contract.address);
+    let class_id = format!("{}-{}", symbol_lowercase, info.sender);
 
     let issue_class_msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::IssueClass {
         features: Some(vec![]),
@@ -390,37 +399,50 @@ fn execute_issue_class(
         name: name.clone(),
         symbol: symbol.clone(),
         description: description.clone(),
+        uri: uri.clone(),
+        uri_hash: uri_hash.clone(),
     };
+
     TEMP_CLASS_ISSUANCE.save(deps.storage, &class_issuance_info)?;
+
+    let collection_info = CollectionInfo {
+        owner: info.sender.clone(),
+        name,
+        symbol,
+        description,
+        uri,
+        uri_hash,
+        royalty_rate: Uint128::zero(),
+        royalty_address: info.sender.clone(),
+        verified: false,
+        floor_price: Uint128::zero(),
+        total_holders: 0,
+        total_volume: Uint128::zero(),
+        total_nfts: 0,
+        average_price: Uint128::zero(),
+        total_sales: 0,
+        owners: vec![info.sender.clone()],
+    };
+
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
     Ok(Response::new()
         .add_message(issue_class_msg)
         .add_attribute("method", "issue_class")
         .add_attribute("issuer", info.sender)
-        .add_attribute("class_id", class_id)
-        .add_submessage(SubMsg {
-            id: ISSUE_CLASS_REPLY_ID,
-            msg: CosmosMsg::Bank(BankMsg::Send {
-                to_address: env.contract.address.to_string(),
-                amount: vec![],
-            }),
-            gas_limit: None,
-            reply_on: ReplyOn::Success,
-        }))
+        .add_attribute("class_id", class_id))
 }
 
 fn execute_mint_nft(
     deps: DepsMut<CoreumQueries>,
     info: MessageInfo,
     class_id: String,
-    _name: String,
-    _description: String,
+    name: String,
+    description: String,
     uri: String,
     uri_hash: String,
     recipient: Option<String>,
 ) -> StdResult<Response<CoreumMsg>> {
-    COLLECTION_INFO.load(deps.storage, &class_id)?;
-
     let recipient_addr = if let Some(recipient) = recipient {
         deps.api.addr_validate(&recipient)?
     } else {
@@ -428,7 +450,7 @@ fn execute_mint_nft(
     };
 
     let token_id = format!("nft-{}", uri_hash.chars().take(8).collect::<String>());
-    
+
     let mint_msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::Mint {
         class_id: class_id.clone(),
         id: token_id.clone(),
@@ -436,12 +458,16 @@ fn execute_mint_nft(
         uri_hash: Some(uri_hash.clone()),
         data: None,
     });
-    
+
+    let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
+        class_id: class_id.clone(),
+        id: token_id.clone(),
+        receiver: recipient_addr.to_string(),
+    });
+
     let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
-    
-    let is_new_holder = !COLLECTION_OWNERS.has(deps.storage, (&class_id, &recipient_addr));
-    
-    if is_new_holder {
+
+    if !COLLECTION_OWNERS.has(deps.storage, (&class_id, &recipient_addr)) {
         collection_info.total_holders += 1;
         collection_info.owners.push(recipient_addr.clone());
         COLLECTION_OWNERS.save(deps.storage, (&class_id, &recipient_addr), &true)?;
@@ -461,14 +487,13 @@ fn execute_mint_nft(
         metadata_hash: Some(uri_hash),
     };
     NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
-    COLLECTION_NFTS.save(deps.storage, (&class_id, &token_id), &true)?;
-    
+
     Ok(Response::new()
         .add_message(mint_msg)
+        .add_message(transfer_msg)
         .add_attribute("method", "mint_nft")
         .add_attribute("class_id", class_id)
         .add_attribute("token_id", token_id)
-        .add_attribute("minter", info.sender)
         .add_attribute("recipient", recipient_addr))
 }
 
