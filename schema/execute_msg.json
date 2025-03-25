@@ -253,6 +253,96 @@
         }
       },
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "create_auction"
+      ],
+      "properties": {
+        "create_auction": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "denom",
+            "end_time",
+            "starting_price",
+            "token_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "denom": {
+              "type": "string"
+            },
+            "end_time": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            },
+            "starting_price": {
+              "$ref": "#/definitions/Uint128"
+            },
+            "token_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "place_bid"
+      ],
+      "properties": {
+        "place_bid": {
+          "type": "object",
+          "required": [
+            "amount",
+            "class_id",
+            "token_id"
+          ],
+          "properties": {
+            "amount": {
+              "$ref": "#/definitions/Uint128"
+            },
+            "class_id": {
+              "type": "string"
+            },
+            "token_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "finalize_auction"
+      ],
+      "properties": {
+        "finalize_auction": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "token_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "token_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
     }
   ],
   "definitions": {

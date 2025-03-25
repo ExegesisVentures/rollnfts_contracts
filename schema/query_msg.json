@@ -209,6 +209,42 @@
         }
       },
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "get_auction"
+      ],
+      "properties": {
+        "get_auction": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "token_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "token_id": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "get_active_auctions"
+      ],
+      "properties": {
+        "get_active_auctions": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
     }
   ]
 }
