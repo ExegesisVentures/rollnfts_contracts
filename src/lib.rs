@@ -507,6 +507,11 @@ fn execute_list_nft(
     price: Uint128,
     denom: String,
 ) -> StdResult<Response<CoreumMsg>> {
+    // Check if the NFT is already listed
+    if LISTINGS.has(deps.storage, (&class_id, &token_id)) {
+        return Err(StdError::generic_err("NFT is already listed"));
+    }
+
     let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
         class_id: class_id.clone(),
         id: token_id.clone(),
@@ -516,7 +521,7 @@ fn execute_list_nft(
 
     let owner_addr = deps.api.addr_validate(&owner_response.owner)?;
     if owner_addr != info.sender {
-        return Err(cosmwasm_std::StdError::generic_err("Only the owner can list this NFT"));
+        return Err(StdError::generic_err("Only the owner can list this NFT"));
     }
 
     let listing = Listing {
@@ -524,7 +529,7 @@ fn execute_list_nft(
         token_id: token_id.clone(),
         class_id: class_id.clone(),
         price,
-        denom,
+        denom: denom.clone(),
     };
 
     LISTINGS.save(deps.storage, (&class_id, &token_id), &listing)?;
@@ -533,6 +538,14 @@ fn execute_list_nft(
     if collection_info.floor_price.is_zero() || price < collection_info.floor_price {
         collection_info.floor_price = price;
     }
+
+    // Update the NFT's listed status in the collection's list of NFTs
+    if let Some(nft) = collection_info.nfts.iter_mut().find(|nft| nft.token_id == token_id) {
+        nft.listed = true;
+        nft.price = Some(price);
+        nft.denom = Some(denom);
+    }
+
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
     Ok(Response::new()
@@ -991,6 +1004,7 @@ fn query_all_nfts(deps: Deps<CoreumQueries>) -> StdResult<Vec<NftInfo>> {
         .map(|item| {
             let (_, mut nft_info) = item?;
             
+            // Check if the NFT is listed and update its status
             if let Some(listing) = LISTINGS.may_load(deps.storage, (&nft_info.class_id, &nft_info.token_id))? {
                 nft_info.price = Some(listing.price);
                 nft_info.denom = Some(listing.denom);
