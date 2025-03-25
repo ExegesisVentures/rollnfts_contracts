@@ -62,4 +62,4 @@ echo "Contract address: $CONTRACT_ADDRESS"
 
 
 // contract address
-testcore19m2672e6qlm7z03ymvy9hvr2wwm7e0720jmf6m7vu223fvsae6pq9h6wrm
+testcore15m8f8smzalmurwwd6ss58jv7llh9muewmqjmh9xjwe585084zyrqkjjskd
