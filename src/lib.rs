@@ -163,7 +163,7 @@ pub enum QueryMsg {
 // Query responses
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct ListingsResponse {
-    pub listings: Vec<Listing>,
+    pub listings: Vec<ListingWithUri>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -218,6 +218,12 @@ pub struct CollectionStatsResponse {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct FloorPriceResponse {
     pub floor_price: Uint128,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct ListingWithUri {
+    pub listing: Listing,
+    pub uri: String,
 }
 
 #[entry_point]
@@ -905,10 +911,19 @@ fn query_floor_price(deps: Deps<CoreumQueries>, class_id: String) -> StdResult<F
 }
 
 fn query_listings(deps: Deps<CoreumQueries>) -> StdResult<ListingsResponse> {
-    let listings: Vec<Listing> = LISTINGS
+    let listings: Vec<ListingWithUri> = LISTINGS
         .range(deps.storage, None, None, Order::Ascending)
-        .map(|item| item.map(|(_, v)| v))
-        .collect::<StdResult<Vec<Listing>>>()?;
+        .map(|item| {
+            let ((class_id, token_id), listing) = item?;
+            let nft_info = NFTS.load(deps.storage, (&class_id, &token_id))?;
+            let uri = nft_info.metadata_uri.clone().unwrap_or_default();
+            
+            Ok(ListingWithUri {
+                listing,
+                uri,
+            })
+        })
+        .collect::<StdResult<Vec<ListingWithUri>>>()?;
     
     Ok(ListingsResponse { listings })
 }

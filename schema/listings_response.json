@@ -9,7 +9,7 @@
     "listings": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/Listing"
+        "$ref": "#/definitions/ListingWithUri"
       }
     }
   },
@@ -41,6 +41,21 @@
           "$ref": "#/definitions/Addr"
         },
         "token_id": {
+          "type": "string"
+        }
+      }
+    },
+    "ListingWithUri": {
+      "type": "object",
+      "required": [
+        "listing",
+        "uri"
+      ],
+      "properties": {
+        "listing": {
+          "$ref": "#/definitions/Listing"
+        },
+        "uri": {
           "type": "string"
         }
       }
