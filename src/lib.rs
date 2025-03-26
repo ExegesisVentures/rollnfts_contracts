@@ -683,24 +683,15 @@ fn execute_buy_nft(
         return Err(StdError::generic_err("Invalid denom in listing. Expected 'ucore' or 'utestcore'"));
     }
 
-    let sent_amount = info
-        .funds
-        .iter()
-        .find(|coin| coin.denom == listing.denom)
-        .map(|coin| coin.amount)
-        .unwrap_or(Uint128::zero());
+    // Calculate the required funds internally
+    let required_amount = listing.price;
 
-    if sent_amount < listing.price {
-        return Err(StdError::generic_err(format!(
-            "Insufficient funds sent. Expected {}, got {}",
-            listing.price, sent_amount
-        )));
-    }
-
+    // Proceed with the rest of the function logic...
+    // Transfer NFT and handle payments
     let state = STATE.load(deps.storage)?;
 
-    let fee_amount = listing.price * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
-    let seller_amount = listing.price - fee_amount;
+    let fee_amount = required_amount * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
+    let seller_amount = required_amount - fee_amount;
 
     let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
         class_id: listing.class_id.clone(),
@@ -718,12 +709,16 @@ fn execute_buy_nft(
         amount: coins(fee_amount.u128(), &listing.denom),
     });
 
+    // Update NFT ownership and remove listing
     let mut nft_info = NFTS.load(deps.storage, (&class_id, &token_id))?;
     nft_info.owner = info.sender.clone();
     nft_info.listed = false;
     nft_info.price = None;
     NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
 
+    LISTINGS.remove(deps.storage, (&class_id, &token_id));
+
+    // Update collection info
     let buyer_addr = info.sender.clone();
     let seller_addr = listing.seller.clone();
     
@@ -768,7 +763,6 @@ fn execute_buy_nft(
     recalculate_floor_price(&mut deps, &class_id)?;
     
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
-    LISTINGS.remove(deps.storage, (&class_id, &token_id));
 
     let mut response = Response::new()
         .add_message(transfer_msg)
