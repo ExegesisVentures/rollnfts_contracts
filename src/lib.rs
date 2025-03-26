@@ -566,6 +566,11 @@ fn execute_list_nft(
     price: Uint128,
     denom: String,
 ) -> StdResult<Response<CoreumMsg>> {
+    // Validate denom
+    if denom != "ucore" && denom != "utestcore" {
+        return Err(StdError::generic_err("Invalid denom. Expected 'ucore' or 'utestcore'"));
+    }
+
     // Check if the NFT is already listed
     if LISTINGS.has(deps.storage, (&class_id, &token_id)) {
         return Err(StdError::generic_err("NFT is already listed"));
@@ -672,6 +677,11 @@ fn execute_buy_nft(
         Some(l) => l,
         None => return Err(StdError::generic_err("Listing not found")),
     };
+
+    // Validate denom
+    if listing.denom != "ucore" && listing.denom != "utestcore" {
+        return Err(StdError::generic_err("Invalid denom in listing. Expected 'ucore' or 'utestcore'"));
+    }
 
     let sent_amount = info
         .funds
@@ -911,6 +921,11 @@ fn execute_create_auction(
     denom: String,
     end_time: u64,
 ) -> StdResult<Response<CoreumMsg>> {
+    // Validate denom
+    if denom != "ucore" && denom != "utestcore" {
+        return Err(StdError::generic_err("Invalid denom. Expected 'ucore' or 'utestcore'"));
+    }
+
     // Ensure the NFT is not already listed or in an auction
     if LISTINGS.has(deps.storage, (&class_id, &token_id)) || AUCTIONS.has(deps.storage, (&class_id, &token_id)) {
         return Err(StdError::generic_err("NFT is already listed or in an auction"));
