@@ -9,14 +9,14 @@ description = "NFT Marketplace smart contract for Coreum blockchain"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-cosmwasm-std = { version = "1.1.0" }
-cosmwasm-schema = { version = "1.1.0" }
-cosmwasm-storage = { version = "1.1.0" }
-coreum-wasm-sdk = { version = "0.1.2" }
+cosmwasm-std = { version = "1.2.8" }
+cosmwasm-schema = { version = "1.2.8" }
+cosmwasm-storage = { version = "1.2.8" }
+coreum-wasm-sdk = { version = "0.1.4" }
 cw-storage-plus = "0.16.0"
-schemars = "0.8.10"
-serde = { version = "1.0.145", default-features = false, features = ["derive"] }
-thiserror = "1.0.31"
+schemars = "0.8.22"
+serde = { version = "1.0.219", default-features = false, features = ["derive"] }
+thiserror = "1.0.69"
 
 [dev-dependencies]
 cw-multi-test = "0.16.2"
