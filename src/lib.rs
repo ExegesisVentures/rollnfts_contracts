@@ -315,7 +315,7 @@ pub fn execute(
             execute_cancel_listing(deps, info, class_id, token_id)
         },
         ExecuteMsg::BuyNft { class_id, token_id } => {
-            execute_buy_nft(deps, info, class_id, token_id)
+            execute_buy_nft(deps, env, info, class_id, token_id)
         },
         ExecuteMsg::TransferNft { class_id, token_id, recipient } => {
             execute_transfer_nft(deps, info, class_id, token_id, recipient)
@@ -667,6 +667,7 @@ fn recalculate_floor_price(deps: &mut DepsMut<CoreumQueries>, class_id: &str) ->
 
 fn execute_buy_nft(
     mut deps: DepsMut<CoreumQueries>,
+    env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
@@ -683,42 +684,54 @@ fn execute_buy_nft(
         return Err(StdError::generic_err("Invalid denom in listing. Expected 'ucore' or 'utestcore'"));
     }
 
-    // Calculate the required funds internally
-    let required_amount = listing.price;
+    // Verify the buyer sent enough funds
+    let sent_fund = info.funds
+        .iter()
+        .find(|coin| coin.denom == listing.denom)
+        .ok_or_else(|| StdError::generic_err(format!(
+            "No funds sent in the required denomination: {}",
+            listing.denom
+        )))?;
 
-    // Proceed with the rest of the function logic...
-    // Transfer NFT and handle payments
+    if sent_fund.amount < listing.price {
+        return Err(StdError::generic_err(format!(
+            "Insufficient funds sent. Required: {}, Sent: {}",
+            listing.price, sent_fund.amount
+        )));
+    }
+
+    // Verify NFT ownership
+    let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
+        class_id: listing.class_id.clone(),
+        id: listing.token_id.clone(),
+    }));
+
+    let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
+    let current_owner = deps.api.addr_validate(&owner_response.owner)?;
+
+    if current_owner != listing.seller {
+        return Err(StdError::generic_err("Seller no longer owns the NFT"));
+    }
+
+    // Calculate fees
     let state = STATE.load(deps.storage)?;
+    let fee_amount = listing.price * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
+    let seller_amount = listing.price - fee_amount;
 
-    let fee_amount = required_amount * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
-    let seller_amount = required_amount - fee_amount;
-
+    // Create transfer message
     let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
         class_id: listing.class_id.clone(),
         id: listing.token_id.clone(),
         receiver: info.sender.to_string(),
     });
 
+    // Create payment messages
     let payment_msg = CosmosMsg::Bank(BankMsg::Send {
         to_address: listing.seller.to_string(),
         amount: coins(seller_amount.u128(), &listing.denom),
     });
 
-    let fee_msg = CosmosMsg::Bank(BankMsg::Send {
-        to_address: state.owner.to_string(),
-        amount: coins(fee_amount.u128(), &listing.denom),
-    });
-
-    // Update NFT ownership and remove listing
-    let mut nft_info = NFTS.load(deps.storage, (&class_id, &token_id))?;
-    nft_info.owner = info.sender.clone();
-    nft_info.listed = false;
-    nft_info.price = None;
-    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
-
-    LISTINGS.remove(deps.storage, (&class_id, &token_id));
-
-    // Update collection info
+    // Count seller's NFTs before updating ownership
     let buyer_addr = info.sender.clone();
     let seller_addr = listing.seller.clone();
     
@@ -727,14 +740,27 @@ fn execute_buy_nft(
         .range(deps.storage, None, None, Order::Ascending)
         .filter(|item| {
             if let Ok((_, nft)) = item {
-                nft.owner == seller_addr
+                nft.owner == seller_addr && nft.token_id != token_id // Exclude the one being sold
             } else {
                 false
             }
         })
         .count();
-    
-    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+
+    // Update NFT info
+    let mut nft_info = NFTS.load(deps.storage, (&class_id, &token_id))?;
+    nft_info.owner = buyer_addr.clone();
+    nft_info.listed = false;
+    nft_info.price = None;
+    nft_info.denom = None;
+    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
+
+    // Remove listing
+    LISTINGS.remove(deps.storage, (&class_id, &token_id));
+
+    // Update collection info
+    let mut collection_info = COLLECTION_INFO.may_load(deps.storage, &class_id)?
+        .ok_or_else(|| StdError::generic_err("Collection info not found"))?;
     
     if !COLLECTION_OWNERS.has(deps.storage, (&class_id, &buyer_addr)) {
         collection_info.total_holders += 1;
@@ -742,7 +768,7 @@ fn execute_buy_nft(
         COLLECTION_OWNERS.save(deps.storage, (&class_id, &buyer_addr), &true)?;
     }
     
-    if seller_nft_count == 1 {
+    if seller_nft_count == 0 {
         collection_info.total_holders -= 1;
         collection_info.owners.retain(|addr| addr != &seller_addr);
         COLLECTION_OWNERS.remove(deps.storage, (&class_id, &seller_addr));
@@ -756,14 +782,19 @@ fn execute_buy_nft(
     }
     
     // Update the NFT's owner in the collection's list of NFTs
-    if let Some(nft) = collection_info.nfts.iter_mut().find(|nft| nft.token_id == token_id) {
-        nft.owner = buyer_addr.clone();
+    let nft_index = collection_info.nfts.iter().position(|nft| nft.token_id == token_id);
+    if let Some(index) = nft_index {
+        collection_info.nfts[index].owner = buyer_addr.clone();
+        collection_info.nfts[index].listed = false;
+        collection_info.nfts[index].price = None;
+        collection_info.nfts[index].denom = None;
     }
     
     recalculate_floor_price(&mut deps, &class_id)?;
     
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
+    // Build response
     let mut response = Response::new()
         .add_message(transfer_msg)
         .add_message(payment_msg)
@@ -776,7 +807,10 @@ fn execute_buy_nft(
         .add_attribute("fee", fee_amount);
 
     if !fee_amount.is_zero() {
-        response = response.add_message(fee_msg);
+        response = response.add_message(CosmosMsg::Bank(BankMsg::Send {
+            to_address: state.owner.to_string(),
+            amount: coins(fee_amount.u128(), &listing.denom),
+        }));
     }
 
     Ok(response)
@@ -907,7 +941,7 @@ fn execute_burn_nft(
 
 fn execute_create_auction(
     deps: DepsMut<CoreumQueries>,
-    _env: Env,
+    env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
@@ -935,6 +969,10 @@ fn execute_create_auction(
     let owner_addr = deps.api.addr_validate(&owner_response.owner)?;
     if owner_addr != info.sender {
         return Err(StdError::generic_err("Only the owner can create an auction"));
+    }
+
+    if end_time <= env.block.time.seconds() {
+        return Err(StdError::generic_err("End time must be in the future"));
     }
 
     let auction = Auction {
@@ -972,27 +1010,68 @@ fn execute_place_bid(
         return Err(StdError::generic_err("Auction has ended"));
     }
 
+    // Verify the bidder sent enough funds
+    let sent_fund = info.funds
+        .iter()
+        .find(|coin| coin.denom == auction.denom)
+        .ok_or_else(|| StdError::generic_err(format!(
+            "No funds sent in the required denomination: {}",
+            auction.denom
+        )))?;
+
+    if sent_fund.amount < amount {
+        return Err(StdError::generic_err(format!(
+            "Insufficient funds sent. Bid amount: {}, Sent: {}",
+            amount, sent_fund.amount
+        )));
+    }
+
     if let Some(highest_bid) = &auction.highest_bid {
         if amount <= highest_bid.amount {
             return Err(StdError::generic_err("Bid amount must be higher than the current highest bid"));
         }
-    } else if amount < auction.starting_price {
-        return Err(StdError::generic_err("Bid amount must be at least the starting price"));
+
+        // Return funds to the previous highest bidder
+        let refund_msg = CosmosMsg::Bank(BankMsg::Send {
+            to_address: highest_bid.bidder.to_string(),
+            amount: coins(highest_bid.amount.u128(), &auction.denom),
+        });
+
+        auction.highest_bid = Some(Bid {
+            bidder: info.sender.clone(),
+            amount,
+        });
+
+        AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
+
+        Ok(Response::new()
+            .add_message(refund_msg)
+            .add_attribute("method", "place_bid")
+            .add_attribute("bidder", info.sender)
+            .add_attribute("class_id", class_id)
+            .add_attribute("token_id", token_id)
+            .add_attribute("amount", amount)
+            .add_attribute("refunded_bidder", highest_bid.bidder.to_string())
+            .add_attribute("refunded_amount", highest_bid.amount))
+    } else {
+        if amount < auction.starting_price {
+            return Err(StdError::generic_err("Bid amount must be at least the starting price"));
+        }
+
+        auction.highest_bid = Some(Bid {
+            bidder: info.sender.clone(),
+            amount,
+        });
+
+        AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
+
+        Ok(Response::new()
+            .add_attribute("method", "place_bid")
+            .add_attribute("bidder", info.sender)
+            .add_attribute("class_id", class_id)
+            .add_attribute("token_id", token_id)
+            .add_attribute("amount", amount))
     }
-
-    auction.highest_bid = Some(Bid {
-        bidder: info.sender.clone(),
-        amount,
-    });
-
-    AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
-
-    Ok(Response::new()
-        .add_attribute("method", "place_bid")
-        .add_attribute("bidder", info.sender)
-        .add_attribute("class_id", class_id)
-        .add_attribute("token_id", token_id)
-        .add_attribute("amount", amount))
 }
 
 fn execute_finalize_auction(
@@ -1036,7 +1115,11 @@ fn execute_finalize_auction(
             .add_attribute("winner", highest_bid.bidder)
             .add_attribute("amount", highest_bid.amount))
     } else {
-        Err(StdError::generic_err("No bids were placed"))
+        AUCTIONS.remove(deps.storage, (&class_id, &token_id));
+        Ok(Response::new()
+            .add_attribute("method", "finalize_auction")
+            .add_attribute("result", "no_bids")
+            .add_attribute("seller", auction.seller))
     }
 }
 
