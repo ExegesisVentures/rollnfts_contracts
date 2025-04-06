@@ -1,9 +1,3 @@
-docker run -it --rm --name coreum-cored-container \
-  -v /Users/syntaxloom/Desktop/coreum-rust-contract--staunch-:/mnt/project \
-  coreum-cored bash
-
-
-
 cargo build --release --target wasm32-unknown-unknown
 
 cargo run --bin schema
@@ -68,10 +62,4 @@ echo "Contract address: $CONTRACT_ADDRESS"
 
 
 // contract address
-testcore1qszwc0d6f7aksk0pfsy70p90lhpp0eln2yvu6ylap83g6awul2xquutr4f
-
-
-
-
-
-docker exec -it coreum-cored-container cored version
+testcore1nmuxrej3kt3altaleuza9kr8jgmkmzprzpwa9u2m0jwugtd9twnscqr6d9
