@@ -995,7 +995,6 @@ fn execute_create_auction(
         .add_attribute("starting_price", starting_price)
         .add_attribute("end_time", end_time.to_string()))
 }
-
 fn execute_place_bid(
     deps: DepsMut<CoreumQueries>,
     env: Env,
@@ -1026,52 +1025,52 @@ fn execute_place_bid(
         )));
     }
 
+    // Check if there's a previous bid and handle refund
+    let mut response = Response::new();
+   
+    // Clone the data we need from highest_bid before modifying it
     if let Some(highest_bid) = &auction.highest_bid {
         if amount <= highest_bid.amount {
             return Err(StdError::generic_err("Bid amount must be higher than the current highest bid"));
         }
 
-        // Return funds to the previous highest bidder
+        // Store the previous bidder and amount for refund
+        let previous_bidder = highest_bid.bidder.clone();
+        let previous_amount = highest_bid.amount;
+
+        // Add refund message
         let refund_msg = CosmosMsg::Bank(BankMsg::Send {
-            to_address: highest_bid.bidder.to_string(),
-            amount: coins(highest_bid.amount.u128(), &auction.denom),
+            to_address: previous_bidder.to_string(),
+            amount: coins(previous_amount.u128(), &auction.denom),
         });
-
-        auction.highest_bid = Some(Bid {
-            bidder: info.sender.clone(),
-            amount,
-        });
-
-        AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
-
-        Ok(Response::new()
+       
+        response = response
             .add_message(refund_msg)
-            .add_attribute("method", "place_bid")
-            .add_attribute("bidder", info.sender)
-            .add_attribute("class_id", class_id)
-            .add_attribute("token_id", token_id)
-            .add_attribute("amount", amount)
-            .add_attribute("refunded_bidder", highest_bid.bidder.to_string())
-            .add_attribute("refunded_amount", highest_bid.amount))
+            .add_attribute("refunded_bidder", previous_bidder.to_string())
+            .add_attribute("refunded_amount", previous_amount);
     } else {
         if amount < auction.starting_price {
             return Err(StdError::generic_err("Bid amount must be at least the starting price"));
         }
-
-        auction.highest_bid = Some(Bid {
-            bidder: info.sender.clone(),
-            amount,
-        });
-
-        AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
-
-        Ok(Response::new()
-            .add_attribute("method", "place_bid")
-            .add_attribute("bidder", info.sender)
-            .add_attribute("class_id", class_id)
-            .add_attribute("token_id", token_id)
-            .add_attribute("amount", amount))
     }
+
+    // Now update the highest bid
+    auction.highest_bid = Some(Bid {
+        bidder: info.sender.clone(),
+        amount,
+    });
+
+    AUCTIONS.save(deps.storage, (&class_id, &token_id), &auction)?;
+
+    // Add the common attributes
+    response = response
+        .add_attribute("method", "place_bid")
+        .add_attribute("bidder", info.sender)
+        .add_attribute("class_id", class_id)
+        .add_attribute("token_id", token_id)
+        .add_attribute("amount", amount);
+
+    Ok(response)
 }
 
 fn execute_finalize_auction(

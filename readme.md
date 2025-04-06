@@ -59,7 +59,14 @@ echo "Contract address: $CONTRACT_ADDRESS"
 
 
 
+git add .
+git commit -m 'bug fixes'
+git push origin main
+
+
+
 
 
 // contract address
-testcore1nmuxrej3kt3altaleuza9kr8jgmkmzprzpwa9u2m0jwugtd9twnscqr6d9
+testcore15waaswg7w824yv9pmls76ypcq04v93t678tadc6gt8k2mm0rhzxsca348r
+
