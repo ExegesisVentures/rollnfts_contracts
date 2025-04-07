@@ -15,12 +15,17 @@ docker run --rm -v "$(pwd)":/code \
   cosmwasm/optimizer:0.15.0
 
 
-cored keys add wallet $COREUM_CHAIN_ID_ARGS
 
 
 
-//first fund the wallet on faucet then proceed
-https://docs.coreum.dev/docs/tools/faucet#faucet
+
+
+<!-- cored keys add wallet $COREUM_CHAIN_ID_ARGS -->
+
+
+
+<!-- //first fund the wallet on faucet then proceed
+https://docs.coreum.dev/docs/tools/faucet#faucet -->
 
 
 RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
@@ -32,7 +37,8 @@ echo $RES
 
 
 
-CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value')
+<!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
+<!-- you can get the code_id from the scan instead -->
 
 
 echo "Contract code ID: $CODE_ID"
@@ -54,7 +60,13 @@ cored tx wasm instantiate $CODE_ID "$INIT" \
 
 
 cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
-CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]')
+
+<!-- CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]') -->
+<!-- you can get the contract address from the scan instead -->
+
+
+
+
 echo "Contract address: $CONTRACT_ADDRESS"
 
 
@@ -68,5 +80,5 @@ git push origin main
 
 
 // contract address
-testcore15waaswg7w824yv9pmls76ypcq04v93t678tadc6gt8k2mm0rhzxsca348r
+testcore1lv8kexs2dkvy6pf3esvr5u9p7hnsfvpke0hmkj6fkulnl06j64hsk83fj2
 

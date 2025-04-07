@@ -4,6 +4,9 @@ FROM alpine:latest AS base
 # Install necessary packages
 RUN apk add --no-cache ca-certificates curl bash
 
+RUN apk add --no-cache jq
+
+
 # Set environment variables
 ENV COREUM_CHAIN_ID="coreum-testnet-1"
 ENV COREUM_DENOM="utestcore"
