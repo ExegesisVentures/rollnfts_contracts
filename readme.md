@@ -1,3 +1,5 @@
+
+
 cargo build --release --target wasm32-unknown-unknown
 
 cargo run --bin schema
@@ -79,5 +81,6 @@ echo "Contract address: $CONTRACT_ADDRESS"
 git add .
 git commit -m 'bug fixes'
 git push origin main
+
 
 
