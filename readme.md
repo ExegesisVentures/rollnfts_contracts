@@ -17,6 +17,9 @@ docker run --rm -v "$(pwd)":/code \
 
 
 
+<!-- on macOS after deployement to docker container-->
+docker exec -it coreum-cored-container /bin/bash
+
 
 
 
@@ -32,7 +35,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
     --from wallet --gas auto --gas-adjustment 1.3 -y -b block --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS)
 
 
-echo $RES
+<!-- echo $RES -->
 
 
 
@@ -40,8 +43,10 @@ echo $RES
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
+CODE_ID=2318     <!-- //code from scan -->
 
-echo "Contract code ID: $CODE_ID"
+
+<!-- echo "Contract code ID: $CODE_ID" -->
 
 cored q wasm code-info $CODE_ID $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
@@ -64,7 +69,7 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 <!-- CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]') -->
 <!-- you can get the contract address from the scan instead -->
 
-
+CONTRACT_ADDRESS=testcore1eu94erjcws6vc3m4umtgd66q6q42wr46egdm4v8fdkkrzu0rlmfqjtttgy <!-- //address from the scan -->
 
 
 echo "Contract address: $CONTRACT_ADDRESS"
@@ -75,10 +80,4 @@ git add .
 git commit -m 'bug fixes'
 git push origin main
 
-
-
-
-
-// contract address
-testcore1lv8kexs2dkvy6pf3esvr5u9p7hnsfvpke0hmkj6fkulnl06j64hsk83fj2
 

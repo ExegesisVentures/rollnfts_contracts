@@ -8,4 +8,11 @@ docker rm coreum-cored-container
   -v /Users/syntaxloom/Desktop/coreum-rust-contract--staunch-:/app \         
   coreum-cored
 
+
+
+
+
+
+  
+
 docker exec -it coreum-cored-container /bin/bash

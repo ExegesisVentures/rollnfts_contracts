@@ -309,10 +309,10 @@ pub fn execute(
             execute_mint_nft(deps, info, class_id, name, description, uri, uri_hash, recipient)
         },
         ExecuteMsg::ListNft { class_id, token_id, price, denom } => {
-            execute_list_nft(deps, env, info, class_id, token_id, price, denom)
+            execute_list_nft(deps, info, class_id, token_id, price, denom)
         },
         ExecuteMsg::CancelListing { class_id, token_id } => {
-            execute_cancel_listing(deps, env, info, class_id, token_id)
+            execute_cancel_listing(deps, info, class_id, token_id)
         },
         ExecuteMsg::BuyNft { class_id, token_id } => {
             execute_buy_nft(deps, env, info, class_id, token_id)
@@ -560,7 +560,6 @@ fn execute_mint_nft(
 
 fn execute_list_nft(
     deps: DepsMut<CoreumQueries>,
-    env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
@@ -613,15 +612,7 @@ fn execute_list_nft(
 
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
-    // Transfer the NFT to the contract address
-    let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
-        class_id: class_id.clone(),
-        id: token_id.clone(),
-        receiver: env.contract.address.to_string(),
-    });
-
     Ok(Response::new()
-        .add_message(transfer_msg)
         .add_attribute("method", "list_nft")
         .add_attribute("seller", info.sender)
         .add_attribute("class_id", class_id)
@@ -631,7 +622,6 @@ fn execute_list_nft(
 
 fn execute_cancel_listing(
     mut deps: DepsMut<CoreumQueries>,
-    env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
@@ -650,15 +640,7 @@ fn execute_cancel_listing(
 
     recalculate_floor_price(&mut deps, &class_id)?;
 
-    // Transfer the NFT back to the seller
-    let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
-        class_id: class_id.clone(),
-        id: token_id.clone(),
-        receiver: listing.seller.to_string(),
-    });
-
     Ok(Response::new()
-        .add_message(transfer_msg)
         .add_attribute("method", "cancel_listing")
         .add_attribute("class_id", class_id)
         .add_attribute("token_id", token_id))
@@ -718,7 +700,7 @@ fn execute_buy_nft(
         )));
     }
 
-    // Verify NFT ownership - now the contract should own the NFT
+    // Verify NFT ownership
     let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
         class_id: listing.class_id.clone(),
         id: listing.token_id.clone(),
@@ -727,8 +709,8 @@ fn execute_buy_nft(
     let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
     let current_owner = deps.api.addr_validate(&owner_response.owner)?;
 
-    if current_owner != env.contract.address {
-        return Err(StdError::generic_err("Contract no longer owns the NFT"));
+    if current_owner != listing.seller {
+        return Err(StdError::generic_err("Seller no longer owns the NFT"));
     }
 
     // Calculate fees
@@ -736,7 +718,7 @@ fn execute_buy_nft(
     let fee_amount = listing.price * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
     let seller_amount = listing.price - fee_amount;
 
-    // Create transfer message - now from the contract to the buyer
+    // Create transfer message
     let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
         class_id: listing.class_id.clone(),
         id: listing.token_id.clone(),
