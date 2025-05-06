@@ -6,6 +6,7 @@ use cosmwasm_std::{
 use coreum_wasm_sdk::{
     core::{CoreumMsg, CoreumQueries},
     nft,
+    assetnft,
 };
 use cw_storage_plus::{Item, Map};
 use schemars::JsonSchema;
@@ -297,25 +298,25 @@ pub fn instantiate(
 #[entry_point]
 pub fn execute(
     deps: DepsMut<CoreumQueries>,
-    env: Env,
+    _env: Env,
     info: MessageInfo,
     msg: ExecuteMsg,
 ) -> StdResult<Response<CoreumMsg>> {
     match msg {
         ExecuteMsg::IssueClass { name, symbol, description, uri, uri_hash } => {
-            execute_issue_class(deps, env, info, name, symbol, description, uri, uri_hash)
+            execute_issue_class(deps, _env, info, name, symbol, description, uri, uri_hash)
         },
         ExecuteMsg::MintNft { class_id, name, description, uri, uri_hash, recipient } => {
-            execute_mint_nft(deps, info, class_id, name, description, uri, uri_hash, recipient)
+            execute_mint_nft(deps, _env, info, class_id, name, description, uri, uri_hash, recipient)
         },
         ExecuteMsg::ListNft { class_id, token_id, price, denom } => {
-            execute_list_nft(deps, info, class_id, token_id, price, denom)
+            execute_list_nft(deps, _env, info, class_id, token_id, price, denom)
         },
         ExecuteMsg::CancelListing { class_id, token_id } => {
             execute_cancel_listing(deps, info, class_id, token_id)
         },
         ExecuteMsg::BuyNft { class_id, token_id } => {
-            execute_buy_nft(deps, env, info, class_id, token_id)
+            execute_buy_nft(deps, _env, info, class_id, token_id)
         },
         ExecuteMsg::TransferNft { class_id, token_id, recipient } => {
             execute_transfer_nft(deps, info, class_id, token_id, recipient)
@@ -324,16 +325,16 @@ pub fn execute(
             execute_update_collection_info(deps, info, class_id, description, royalty_rate, royalty_address)
         },
         ExecuteMsg::BurnNft { class_id, token_id } => {
-            execute_burn_nft(deps, env, info, class_id, token_id)
+            execute_burn_nft(deps, _env, info, class_id, token_id)
         },
         ExecuteMsg::CreateAuction { class_id, token_id, starting_price, denom, end_time } => {
-            execute_create_auction(deps, env, info, class_id, token_id, starting_price, denom, end_time)
+            execute_create_auction(deps, _env, info, class_id, token_id, starting_price, denom, end_time)
         },
         ExecuteMsg::PlaceBid { class_id, token_id, amount } => {
-            execute_place_bid(deps, env, info, class_id, token_id, amount)
+            execute_place_bid(deps, _env, info, class_id, token_id, amount)
         },
         ExecuteMsg::FinalizeAuction { class_id, token_id } => {
-            execute_finalize_auction(deps, env, info, class_id, token_id)
+            execute_finalize_auction(deps, _env, info, class_id, token_id)
         },
     }
 }
@@ -439,7 +440,7 @@ fn find_class_id_from_events(msg: &Reply) -> StdResult<String> {
 
 fn execute_issue_class(
     deps: DepsMut<CoreumQueries>,
-    env: Env,
+    _env: Env,
     info: MessageInfo,
     _name: String,
     symbol: String,
@@ -447,7 +448,7 @@ fn execute_issue_class(
     uri: String,
     uri_hash: String,
 ) -> StdResult<Response<CoreumMsg>> {
-    let class_id = format!("{}-{}", symbol.to_lowercase(), env.contract.address);
+    let class_id = format!("{}-{}", symbol.to_lowercase(), _env.contract.address);
 
     let issue_class_msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::IssueClass {
         features: Some(vec![]),
@@ -491,6 +492,7 @@ fn execute_issue_class(
 
 fn execute_mint_nft(
     deps: DepsMut<CoreumQueries>,
+    _env: Env,
     info: MessageInfo,
     class_id: String,
     _name: String,
@@ -507,6 +509,7 @@ fn execute_mint_nft(
 
     let token_id = format!("nft-{}", uri_hash.chars().take(8).collect::<String>());
 
+    // NFT is minted to the minter's address
     let mint_msg = CoreumMsg::AssetNFT(coreum_wasm_sdk::assetnft::Msg::Mint {
         class_id: class_id.clone(),
         id: token_id.clone(),
@@ -514,44 +517,35 @@ fn execute_mint_nft(
         uri_hash: Some(uri_hash.clone()),
         data: None,
     });
-
-    let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
-        class_id: class_id.clone(),
-        id: token_id.clone(),
-        receiver: recipient_addr.to_string(),
-    });
-
-    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
-
-    if !COLLECTION_OWNERS.has(deps.storage, (&class_id, &recipient_addr)) {
-        collection_info.total_holders += 1;
-        collection_info.owners.push(recipient_addr.clone());
-        COLLECTION_OWNERS.save(deps.storage, (&class_id, &recipient_addr), &true)?;
-    }
-
-    collection_info.total_nfts += 1;
-
-    // Create the NFT info and add it to the collection's list of NFTs
+    // Contract stores NFT info with minter as owner
     let nft_info = NftInfo {
         class_id: class_id.clone(),
         token_id: token_id.clone(),
-        owner: recipient_addr.clone(),
+        owner: info.sender.clone(), // Minter is the owner
         price: None,
         denom: None,
         listed: false,
         metadata_uri: Some(uri),
         metadata_hash: Some(uri_hash),
     };
-    collection_info.nfts.push(nft_info.clone());
 
+    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
+
+    // Update collection info
+    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+    collection_info.total_nfts += 1;
+    collection_info.nfts.push(nft_info.clone());
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
-    // Save the NFT to the NFTS map
-    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
+    // Update collection owners
+    if !COLLECTION_OWNERS.has(deps.storage, (&class_id, &recipient_addr)) {
+        collection_info.total_holders += 1;
+        collection_info.owners.push(recipient_addr.clone());
+        COLLECTION_OWNERS.save(deps.storage, (&class_id, &recipient_addr), &true)?;
+    }
 
     Ok(Response::new()
         .add_message(mint_msg)
-        .add_message(transfer_msg)
         .add_attribute("method", "mint_nft")
         .add_attribute("class_id", class_id)
         .add_attribute("token_id", token_id)
@@ -560,6 +554,7 @@ fn execute_mint_nft(
 
 fn execute_list_nft(
     deps: DepsMut<CoreumQueries>,
+    _env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
@@ -576,18 +571,7 @@ fn execute_list_nft(
         return Err(StdError::generic_err("NFT is already listed"));
     }
 
-    let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
-        class_id: class_id.clone(),
-        id: token_id.clone(),
-    }));
-
-    let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
-
-    let owner_addr = deps.api.addr_validate(&owner_response.owner)?;
-    if owner_addr != info.sender {
-        return Err(StdError::generic_err("Only the owner can list this NFT"));
-    }
-
+    // Create listing
     let listing = Listing {
         seller: info.sender.clone(),
         token_id: token_id.clone(),
@@ -598,18 +582,27 @@ fn execute_list_nft(
 
     LISTINGS.save(deps.storage, (&class_id, &token_id), &listing)?;
 
+    // Store NFT info
+    let nft_info = NftInfo {
+        class_id: class_id.clone(),
+        token_id: token_id.clone(),
+        owner: info.sender.clone(),
+        price: Some(price),
+        denom: Some(denom),
+        listed: true,
+        metadata_uri: None,
+        metadata_hash: None,
+    };
+
+    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
+
     let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
     if collection_info.floor_price.is_zero() || price < collection_info.floor_price {
         collection_info.floor_price = price;
     }
 
-    // Update the NFT's listed status in the collection's list of NFTs
-    if let Some(nft) = collection_info.nfts.iter_mut().find(|nft| nft.token_id == token_id) {
-        nft.listed = true;
-        nft.price = Some(price);
-        nft.denom = Some(denom);
-    }
-
+    // Add NFT to collection's list
+    collection_info.nfts.push(nft_info);
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
     Ok(Response::new()
@@ -626,6 +619,7 @@ fn execute_cancel_listing(
     class_id: String,
     token_id: String,
 ) -> StdResult<Response<CoreumMsg>> {
+    // Check if listing exists
     let listing = LISTINGS.may_load(deps.storage, (&class_id, &token_id))?;
     if listing.is_none() {
         return Err(cosmwasm_std::StdError::generic_err("Listing not found"));
@@ -636,8 +630,26 @@ fn execute_cancel_listing(
         return Err(cosmwasm_std::StdError::generic_err("Only the seller can cancel this listing"));
     }
 
+    // Remove listing
     LISTINGS.remove(deps.storage, (&class_id, &token_id));
 
+    // Update NFT status in storage
+    let mut nft_info = NFTS.load(deps.storage, (&class_id, &token_id))?;
+    nft_info.listed = false;
+    nft_info.price = None;
+    nft_info.denom = None;
+    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
+
+    // Update collection info
+    let mut collection_info = COLLECTION_INFO.load(deps.storage, &class_id)?;
+    if let Some(nft) = collection_info.nfts.iter_mut().find(|nft| nft.token_id == token_id) {
+        nft.listed = false;
+        nft.price = None;
+        nft.denom = None;
+    }
+    COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
+
+    // Recalculate floor price
     recalculate_floor_price(&mut deps, &class_id)?;
 
     Ok(Response::new()
@@ -679,11 +691,6 @@ fn execute_buy_nft(
         None => return Err(StdError::generic_err("Listing not found")),
     };
 
-    // Validate denom
-    if listing.denom != "ucore" && listing.denom != "utestcore" {
-        return Err(StdError::generic_err("Invalid denom in listing. Expected 'ucore' or 'utestcore'"));
-    }
-
     // Verify the buyer sent enough funds
     let sent_fund = info.funds
         .iter()
@@ -700,60 +707,16 @@ fn execute_buy_nft(
         )));
     }
 
-    // Verify NFT ownership
-    let query_msg = cosmwasm_std::QueryRequest::Custom(CoreumQueries::NFT(nft::Query::Owner {
-        class_id: listing.class_id.clone(),
-        id: listing.token_id.clone(),
-    }));
-
-    let owner_response: nft::OwnerResponse = deps.querier.query(&query_msg)?;
-    let current_owner = deps.api.addr_validate(&owner_response.owner)?;
-
-    if current_owner != listing.seller {
-        return Err(StdError::generic_err("Seller no longer owns the NFT"));
-    }
-
     // Calculate fees
     let state = STATE.load(deps.storage)?;
     let fee_amount = listing.price * Uint128::from(state.marketplace_fee_percent) / Uint128::from(100u8);
     let seller_amount = listing.price - fee_amount;
 
-    // Create transfer message
-    let transfer_msg = CoreumMsg::NFT(nft::Msg::Send {
-        class_id: listing.class_id.clone(),
-        id: listing.token_id.clone(),
-        receiver: info.sender.to_string(),
-    });
-
-    // Create payment messages
+    // Create payment message to seller
     let payment_msg = CosmosMsg::Bank(BankMsg::Send {
         to_address: listing.seller.to_string(),
         amount: coins(seller_amount.u128(), &listing.denom),
     });
-
-    // Count seller's NFTs before updating ownership
-    let buyer_addr = info.sender.clone();
-    let seller_addr = listing.seller.clone();
-    
-    let seller_nft_count = NFTS
-        .prefix(&class_id)
-        .range(deps.storage, None, None, Order::Ascending)
-        .filter(|item| {
-            if let Ok((_, nft)) = item {
-                nft.owner == seller_addr && nft.token_id != token_id // Exclude the one being sold
-            } else {
-                false
-            }
-        })
-        .count();
-
-    // Update NFT info
-    let mut nft_info = NFTS.load(deps.storage, (&class_id, &token_id))?;
-    nft_info.owner = buyer_addr.clone();
-    nft_info.listed = false;
-    nft_info.price = None;
-    nft_info.denom = None;
-    NFTS.save(deps.storage, (&class_id, &token_id), &nft_info)?;
 
     // Remove listing
     LISTINGS.remove(deps.storage, (&class_id, &token_id));
@@ -762,18 +725,14 @@ fn execute_buy_nft(
     let mut collection_info = COLLECTION_INFO.may_load(deps.storage, &class_id)?
         .ok_or_else(|| StdError::generic_err("Collection info not found"))?;
     
-    if !COLLECTION_OWNERS.has(deps.storage, (&class_id, &buyer_addr)) {
+    // Update collection owners
+    if !COLLECTION_OWNERS.has(deps.storage, (&class_id, &info.sender)) {
         collection_info.total_holders += 1;
-        collection_info.owners.push(buyer_addr.clone());
-        COLLECTION_OWNERS.save(deps.storage, (&class_id, &buyer_addr), &true)?;
+        collection_info.owners.push(info.sender.clone());
+        COLLECTION_OWNERS.save(deps.storage, (&class_id, &info.sender), &true)?;
     }
     
-    if seller_nft_count == 0 {
-        collection_info.total_holders -= 1;
-        collection_info.owners.retain(|addr| addr != &seller_addr);
-        COLLECTION_OWNERS.remove(deps.storage, (&class_id, &seller_addr));
-    }
-    
+    // Update collection statistics
     collection_info.total_volume += listing.price;
     collection_info.total_sales += 1;
     
@@ -781,22 +740,19 @@ fn execute_buy_nft(
         collection_info.average_price = collection_info.total_volume / Uint128::from(collection_info.total_sales);
     }
     
-    // Update the NFT's owner in the collection's list of NFTs
-    let nft_index = collection_info.nfts.iter().position(|nft| nft.token_id == token_id);
-    if let Some(index) = nft_index {
-        collection_info.nfts[index].owner = buyer_addr.clone();
-        collection_info.nfts[index].listed = false;
-        collection_info.nfts[index].price = None;
-        collection_info.nfts[index].denom = None;
-    }
+    // Remove the NFT from the collection's list of NFTs
+    collection_info.nfts.retain(|nft| nft.token_id != token_id);
     
+    // Recalculate floor price
     recalculate_floor_price(&mut deps, &class_id)?;
     
     COLLECTION_INFO.save(deps.storage, &class_id, &collection_info)?;
 
+    // Remove NFT info from our storage
+    NFTS.remove(deps.storage, (&class_id, &token_id));
+
     // Build response
     let mut response = Response::new()
-        .add_message(transfer_msg)
         .add_message(payment_msg)
         .add_attribute("method", "buy_nft")
         .add_attribute("buyer", info.sender)
@@ -941,7 +897,7 @@ fn execute_burn_nft(
 
 fn execute_create_auction(
     deps: DepsMut<CoreumQueries>,
-    env: Env,
+    _env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
@@ -971,7 +927,7 @@ fn execute_create_auction(
         return Err(StdError::generic_err("Only the owner can create an auction"));
     }
 
-    if end_time <= env.block.time.seconds() {
+    if end_time <= _env.block.time.seconds() {
         return Err(StdError::generic_err("End time must be in the future"));
     }
 
@@ -995,9 +951,10 @@ fn execute_create_auction(
         .add_attribute("starting_price", starting_price)
         .add_attribute("end_time", end_time.to_string()))
 }
+
 fn execute_place_bid(
     deps: DepsMut<CoreumQueries>,
-    env: Env,
+    _env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
@@ -1005,7 +962,7 @@ fn execute_place_bid(
 ) -> StdResult<Response<CoreumMsg>> {
     let mut auction = AUCTIONS.load(deps.storage, (&class_id, &token_id))?;
 
-    if auction.end_time < env.block.time.seconds() {
+    if auction.end_time < _env.block.time.seconds() {
         return Err(StdError::generic_err("Auction has ended"));
     }
 
@@ -1075,14 +1032,14 @@ fn execute_place_bid(
 
 fn execute_finalize_auction(
     deps: DepsMut<CoreumQueries>,
-    env: Env,
+    _env: Env,
     info: MessageInfo,
     class_id: String,
     token_id: String,
 ) -> StdResult<Response<CoreumMsg>> {
     let auction = AUCTIONS.load(deps.storage, (&class_id, &token_id))?;
 
-    if auction.end_time > env.block.time.seconds() {
+    if auction.end_time > _env.block.time.seconds() {
         return Err(StdError::generic_err("Auction is still ongoing"));
     }
 

@@ -23,14 +23,14 @@ docker run --rm -v "$(pwd)":/code \
 docker exec -it coreum-cored-container /bin/bash
 
 
-
+cd app
 
 <!-- cored keys add wallet $COREUM_CHAIN_ID_ARGS -->
 
 
 
 <!-- //first fund the wallet on faucet then proceed
-https://docs.coreum.dev/docs/tools/faucet#faucet -->
+https://docs.coreum.dev/docs/next/tools-and-ecosystem/faucet-->
 
 
 RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
@@ -45,7 +45,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=2318     <!-- //code from scan -->
+CODE_ID=2393     <!-- //code from scan -->
 
 
 <!-- echo "Contract code ID: $CODE_ID" -->
@@ -71,7 +71,7 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 <!-- CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]') -->
 <!-- you can get the contract address from the scan instead -->
 
-CONTRACT_ADDRESS=testcore1eu94erjcws6vc3m4umtgd66q6q42wr46egdm4v8fdkkrzu0rlmfqjtttgy <!-- //address from the scan -->
+CONTRACT_ADDRESS=testcore19wx47u6s0m208qnk4q33j4nfacgu282r48e5tf6vcyz2jwyrhwxqzd6al0 <!-- //address from the scan -->
 
 
 echo "Contract address: $CONTRACT_ADDRESS"
@@ -82,5 +82,14 @@ git add .
 git commit -m 'bug fixes'
 git push origin main
 
+
+
+
+
+
+- address: testcore1ngjmekz96368znv9yk4k5ake08ecfc4vzpdten
+  name: wallet
+  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"Au0Dqfcchr11vW2jGEjhhOYw8URUVhXuhOaXTR2qive9"}'
+  type: local
 
 
