@@ -3,13 +3,11 @@
   "title": "InstantiateMsg",
   "type": "object",
   "required": [
-    "marketplace_fee_percent"
+    "admin"
   ],
   "properties": {
-    "marketplace_fee_percent": {
-      "type": "integer",
-      "format": "uint8",
-      "minimum": 0.0
+    "admin": {
+      "type": "string"
     }
   }
 }

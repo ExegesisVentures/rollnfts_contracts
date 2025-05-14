@@ -5,11 +5,19 @@
     {
       "type": "object",
       "required": [
-        "get_listings"
+        "get_collection"
       ],
       "properties": {
-        "get_listings": {
-          "type": "object"
+        "get_collection": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          }
         }
       },
       "additionalProperties": false
@@ -17,231 +25,27 @@
     {
       "type": "object",
       "required": [
-        "get_listing"
+        "list_collections"
       ],
       "properties": {
-        "get_listing": {
+        "list_collections": {
           "type": "object",
-          "required": [
-            "class_id",
-            "token_id"
-          ],
           "properties": {
-            "class_id": {
-              "type": "string"
+            "limit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint32",
+              "minimum": 0.0
             },
-            "token_id": {
-              "type": "string"
+            "start_after": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_state"
-      ],
-      "properties": {
-        "get_state": {
-          "type": "object"
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_collections_by_owner"
-      ],
-      "properties": {
-        "get_collections_by_owner": {
-          "type": "object",
-          "required": [
-            "owner"
-          ],
-          "properties": {
-            "owner": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_collections"
-      ],
-      "properties": {
-        "get_collections": {
-          "type": "object"
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_detailed_collections"
-      ],
-      "properties": {
-        "get_detailed_collections": {
-          "type": "object"
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_nft_details"
-      ],
-      "properties": {
-        "get_nft_details": {
-          "type": "object",
-          "required": [
-            "class_id",
-            "token_id"
-          ],
-          "properties": {
-            "class_id": {
-              "type": "string"
-            },
-            "token_id": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_all_nfts"
-      ],
-      "properties": {
-        "get_all_nfts": {
-          "type": "object"
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_nfts_by_owner"
-      ],
-      "properties": {
-        "get_nfts_by_owner": {
-          "type": "object",
-          "required": [
-            "owner"
-          ],
-          "properties": {
-            "owner": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_collection_owners"
-      ],
-      "properties": {
-        "get_collection_owners": {
-          "type": "object",
-          "required": [
-            "class_id"
-          ],
-          "properties": {
-            "class_id": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_collection_stats"
-      ],
-      "properties": {
-        "get_collection_stats": {
-          "type": "object",
-          "required": [
-            "class_id"
-          ],
-          "properties": {
-            "class_id": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_floor_price"
-      ],
-      "properties": {
-        "get_floor_price": {
-          "type": "object",
-          "required": [
-            "class_id"
-          ],
-          "properties": {
-            "class_id": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_auction"
-      ],
-      "properties": {
-        "get_auction": {
-          "type": "object",
-          "required": [
-            "class_id",
-            "token_id"
-          ],
-          "properties": {
-            "class_id": {
-              "type": "string"
-            },
-            "token_id": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "get_active_auctions"
-      ],
-      "properties": {
-        "get_active_auctions": {
-          "type": "object"
         }
       },
       "additionalProperties": false
