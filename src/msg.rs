@@ -24,6 +24,7 @@ pub enum ExecuteMsg {
 pub enum QueryMsg {
     GetCollection { id: String },
     ListCollections { start_after: Option<String>, limit: Option<u32> },
+    GetCollectionsByCreator { creator: String },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]

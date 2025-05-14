@@ -54,5 +54,9 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
         QueryMsg::ListCollections { start_after, limit } => {
             to_binary(&state::collections::list_collections(deps, start_after, limit)?)
         }
+        QueryMsg::GetCollectionsByCreator { creator } => {
+            let creator_addr = deps.api.addr_validate(&creator)?;
+            to_binary(&state::collections::get_collections_by_creator(deps, creator_addr)?)
+        }
     }
 } 

@@ -37,7 +37,7 @@ pub fn execute(
         uri_hash: None,
         data,
         features: None,
-        royalty_rate: None,
+        royalty_rate: Some("0".to_string()),
     };
 
     Ok(Response::new()

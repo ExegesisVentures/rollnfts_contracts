@@ -44,4 +44,11 @@ pub fn list_collections(
         .range(deps.storage, start, None, Order::Ascending)
         .take(limit)
         .collect()
+}
+
+pub fn get_collections_by_creator(deps: Deps, creator: Addr) -> StdResult<Vec<Collection>> {
+    let collections: StdResult<Vec<(String, Collection)>> = COLLECTIONS
+        .range(deps.storage, None, None, Order::Ascending)
+        .collect();
+    collections.map(|cs| cs.into_iter().filter(|(_, c)| c.creator == creator).map(|(_, c)| c).collect())
 } 
