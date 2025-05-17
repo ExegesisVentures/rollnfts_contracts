@@ -1,5 +1,5 @@
 # Use Alpine Linux for the final image
-FROM alpine:latest AS base
+FROM alpine:latest as base
 
 # Install necessary packages
 RUN apk add --no-cache ca-certificates curl bash

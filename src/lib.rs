@@ -39,7 +39,23 @@ pub fn execute(
             symbol,
             uri,
             data,
-        } => instructions::create_collection::execute(deps, env, info, name, symbol, uri, data),
+            description,
+            uri_hash,
+            features,
+            royalty_rate,
+        } => instructions::create_collection::execute(
+            deps,
+            env,
+            info,
+            name,
+            symbol,
+            uri,
+            data,
+            description,
+            uri_hash,
+            features,
+            royalty_rate,
+        ),
     }
 }
 

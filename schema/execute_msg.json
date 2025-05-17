@@ -26,14 +26,43 @@
                 }
               ]
             },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "features": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "integer",
+                "format": "uint32",
+                "minimum": 0.0
+              }
+            },
             "name": {
               "type": "string"
+            },
+            "royalty_rate": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "symbol": {
               "type": "string"
             },
             "uri": {
               "type": "string"
+            },
+            "uri_hash": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         }

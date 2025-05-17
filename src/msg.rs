@@ -16,6 +16,10 @@ pub enum ExecuteMsg {
         symbol: String,
         uri: String,
         data: Option<Binary>,
+        description: Option<String>,
+        uri_hash: Option<String>,
+        features: Option<Vec<u32>>,
+        royalty_rate: Option<String>,
     },
 }
 

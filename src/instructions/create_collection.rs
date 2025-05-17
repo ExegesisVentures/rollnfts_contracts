@@ -1,4 +1,4 @@
-use cosmwasm_std::{DepsMut, Env, MessageInfo, Response};
+use cosmwasm_std::{DepsMut, Env, MessageInfo, Response, CosmosMsg, Binary};
 use coreum_wasm_sdk::{
     assetnft::Msg as AssetNFTMsg,
     core::CoreumMsg,
@@ -16,9 +16,20 @@ pub fn execute(
     name: String,
     symbol: String,
     uri: String,
-    data: Option<cosmwasm_std::Binary>,
+    data: Option<Binary>,
+    description: Option<String>,
+    uri_hash: Option<String>,
+    features: Option<Vec<u32>>,
+    royalty_rate: Option<String>,
 ) -> Result<Response<CoreumMsg>, ContractError> {
-    let data_str = data.clone().map(|b| String::from_utf8(b.to_vec()).unwrap_or_default());
+    // Convert binary data to string if present, handling potential UTF-8 errors
+    let data_str = data.as_ref().and_then(|b| {
+        String::from_utf8(b.to_vec())
+            .ok()
+            .filter(|s| !s.is_empty())
+    });
+    
+    // Create the collection object
     let collection = Collection {
         name: name.clone(),
         symbol: symbol.clone(),
@@ -27,21 +38,25 @@ pub fn execute(
         creator: info.sender.clone(),
     };
 
+    // Save the collection to contract state
     COLLECTIONS.save(deps.storage, symbol.to_string(), &collection)?;
 
+    // Create the IssueClass message
     let msg = AssetNFTMsg::IssueClass {
         name,
         symbol: symbol.clone(),
-        description: None,
+        description,
         uri: Some(uri),
-        uri_hash: None,
+        uri_hash,
         data,
-        features: None,
-        royalty_rate: Some("0".to_string()),
+        features,
+        royalty_rate,
     };
 
+    // Return the message to be executed by the contract
     Ok(Response::new()
-        .add_message(CoreumMsg::AssetNFT(msg))
+        .add_message(CosmosMsg::Custom(CoreumMsg::AssetNFT(msg)))
         .add_attribute("method", "create_collection")
-        .add_attribute("collection_symbol", symbol))
+        .add_attribute("collection_symbol", symbol)
+        .add_attribute("creator", info.sender))
 } 
