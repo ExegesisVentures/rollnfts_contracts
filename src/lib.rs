@@ -101,8 +101,8 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
                 last_updated: stats.last_updated,
             })
         }
-        QueryMsg::ListNFTsInClass { class_id, start_after, limit } => {
-            to_binary(&state::nfts::list_nfts_in_class(deps, class_id, start_after, limit)?)
+        QueryMsg::ListNFTsInClass { symbol, start_after, limit } => {
+            to_binary(&state::nfts::list_nfts_in_class(deps, symbol, start_after, limit)?)
         }
         QueryMsg::ListNFTsByMinter { minter, start_after, limit } => {
             to_binary(&state::nfts::list_nfts_by_minter(deps, minter, start_after, limit)?)

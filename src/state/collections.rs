@@ -31,10 +31,10 @@ pub const ADMIN: Map<&Addr, ()> = Map::new("admin");
 
 pub fn save_collection(
     storage: &mut dyn cosmwasm_std::Storage,
-    id: &str,
+    symbol: &str,
     collection: Collection,
 ) -> Result<(), ContractError> {
-    COLLECTIONS.save(storage, id, &collection)?;
+    COLLECTIONS.save(storage, symbol, &collection)?;
     Ok(())
 }
 

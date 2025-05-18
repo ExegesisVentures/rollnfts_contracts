@@ -37,7 +37,7 @@ pub enum QueryMsg {
     GetCollectionsByCreator { creator: String },
     GetCollectionStats { symbol: String },
     ListNFTsInClass { 
-        class_id: String,
+        symbol: String,
         start_after: Option<String>,
         limit: Option<u32>
     },

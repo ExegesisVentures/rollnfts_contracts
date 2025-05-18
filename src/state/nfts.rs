@@ -47,7 +47,7 @@ pub fn nft_exists(storage: &dyn cosmwasm_std::Storage, class_id: &str, nft_id: &
 
 pub fn list_nfts_in_class(
     deps: Deps,
-    class_id: String,
+    symbol: String,
     start_after: Option<String>,
     limit: Option<u32>,
 ) -> StdResult<NFTsResponse> {
@@ -57,9 +57,9 @@ pub fn list_nfts_in_class(
         return Err(cosmwasm_std::StdError::generic_err("Query limit cannot exceed 100"));
     }
 
-    // Get NFTs for the class
+    // Get NFTs for the collection symbol
     let nfts = NFTS
-        .prefix(&class_id)
+        .prefix(&symbol)
         .range(
             deps.storage,
             start_after.as_deref().map(Bound::exclusive),

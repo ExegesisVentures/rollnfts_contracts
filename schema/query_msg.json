@@ -11,10 +11,10 @@
         "get_collection": {
           "type": "object",
           "required": [
-            "id"
+            "symbol"
           ],
           "properties": {
-            "id": {
+            "symbol": {
               "type": "string"
             }
           }
@@ -99,12 +99,9 @@
         "list_n_f_ts_in_class": {
           "type": "object",
           "required": [
-            "class_id"
+            "symbol"
           ],
           "properties": {
-            "class_id": {
-              "type": "string"
-            },
             "limit": {
               "type": [
                 "integer",
@@ -118,6 +115,9 @@
                 "string",
                 "null"
               ]
+            },
+            "symbol": {
+              "type": "string"
             }
           }
         }
