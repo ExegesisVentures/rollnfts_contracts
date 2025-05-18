@@ -1,8 +1,11 @@
 use cosmwasm_std::{to_binary, Binary, Deps, Env, StdResult, Order};
 use cw_storage_plus::Bound;
 use crate::{
-    msg::{QueryMsg, CollectionResponse, CollectionsResponse, CollectionStatsResponse},
-    state::collections::{Collection, COLLECTIONS, COLLECTION_STATS},
+    msg::{QueryMsg, CollectionResponse, CollectionsResponse, CollectionStatsResponse, NFTResponse, NFTsResponse},
+    state::{
+        collections::{Collection, COLLECTIONS, COLLECTION_STATS},
+        nfts::NFTs,
+    },
 };
 
 pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
@@ -16,6 +19,9 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
         }
         QueryMsg::GetCollectionStats { symbol } => {
             to_binary(&query_collection_stats(deps, symbol)?)
+        }
+        QueryMsg::ListNFTsInClass { class_id, start_after, limit } => {
+            to_binary(&query_nfts_in_class(deps, class_id, start_after, limit)?)
         }
     }
 }
@@ -106,6 +112,45 @@ pub fn query_collections_by_creator(deps: Deps, creator: String) -> StdResult<Co
         .collect::<StdResult<Vec<_>>>()?;
 
     Ok(CollectionsResponse { collections })
+}
+
+pub fn query_nfts_in_class(
+    deps: Deps,
+    class_id: String,
+    start_after: Option<String>,
+    limit: Option<u32>,
+) -> StdResult<NFTsResponse> {
+    // Validate limit if provided
+    let limit = limit.unwrap_or(30);
+    if limit > 100 {
+        return Err(cosmwasm_std::StdError::generic_err("Query limit cannot exceed 100"));
+    }
+
+    // Get NFTs for the class
+    let nfts = NFTs
+        .prefix(&class_id)
+        .range(
+            deps.storage,
+            start_after.as_deref().map(Bound::exclusive),
+            None,
+            Order::Ascending,
+        )
+        .take(limit as usize)
+        .map(|item| {
+            let (id, nft) = item?;
+            Ok(NFTResponse {
+                id,
+                class_id: nft.class_id,
+                uri: nft.uri,
+                uri_hash: nft.uri_hash,
+                data: nft.data,
+                minter: nft.minter.to_string(),
+                minted_at: nft.minted_at,
+            })
+        })
+        .collect::<StdResult<Vec<_>>>()?;
+
+    Ok(NFTsResponse { nfts })
 }
 
 // ... rest of the existing query functions ... 

@@ -36,6 +36,23 @@ pub enum QueryMsg {
     ListCollections { start_after: Option<String>, limit: Option<u32> },
     GetCollectionsByCreator { creator: String },
     GetCollectionStats { symbol: String },
+    ListNFTsInClass { 
+        class_id: String,
+        start_after: Option<String>,
+        limit: Option<u32>
+    },
+    ListNFTsByMinter {
+        minter: String,
+        start_after: Option<(String, String)>,
+        limit: Option<u32>
+    },
+    ListAllNFTs {
+        start_after: Option<(String, String)>,
+        limit: Option<u32>
+    },
+    GetRandomNFTs {
+        limit: Option<u32>
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -62,4 +79,20 @@ pub struct CollectionStatsResponse {
     pub volume_7d: String,
     pub volume_30d: String,
     pub last_updated: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct NFTResponse {
+    pub id: String,
+    pub class_id: String,
+    pub uri: Option<String>,
+    pub uri_hash: Option<String>,
+    pub data: Option<Binary>,
+    pub minter: String,
+    pub minted_at: u64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct NFTsResponse {
+    pub nfts: Vec<NFTResponse>,
 } 

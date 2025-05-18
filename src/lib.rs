@@ -75,7 +75,7 @@ pub fn execute(
 }
 
 #[entry_point]
-pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
+pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
     match msg {
         QueryMsg::GetCollection { id } => {
             state::collections::get_collection(deps, &id)
@@ -100,6 +100,18 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
                 volume_30d: stats.volume_30d,
                 last_updated: stats.last_updated,
             })
+        }
+        QueryMsg::ListNFTsInClass { class_id, start_after, limit } => {
+            to_binary(&state::nfts::list_nfts_in_class(deps, class_id, start_after, limit)?)
+        }
+        QueryMsg::ListNFTsByMinter { minter, start_after, limit } => {
+            to_binary(&state::nfts::list_nfts_by_minter(deps, minter, start_after, limit)?)
+        }
+        QueryMsg::ListAllNFTs { start_after, limit } => {
+            to_binary(&state::nfts::list_all_nfts(deps, start_after, limit)?)
+        }
+        QueryMsg::GetRandomNFTs { limit } => {
+            to_binary(&state::nfts::get_random_nfts(deps, env, limit)?)
         }
     }
 } 
