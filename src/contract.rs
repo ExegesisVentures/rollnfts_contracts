@@ -1,0 +1,111 @@
+use cosmwasm_std::{to_binary, Binary, Deps, Env, StdResult, Order};
+use cw_storage_plus::Bound;
+use crate::{
+    msg::{QueryMsg, CollectionResponse, CollectionsResponse, CollectionStatsResponse},
+    state::collections::{Collection, COLLECTIONS, COLLECTION_STATS},
+};
+
+pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
+    match msg {
+        QueryMsg::GetCollection { id } => to_binary(&query_collection(deps, id)?),
+        QueryMsg::ListCollections { start_after, limit } => {
+            to_binary(&query_list_collections(deps, start_after, limit)?)
+        }
+        QueryMsg::GetCollectionsByCreator { creator } => {
+            to_binary(&query_collections_by_creator(deps, creator)?)
+        }
+        QueryMsg::GetCollectionStats { symbol } => {
+            to_binary(&query_collection_stats(deps, symbol)?)
+        }
+    }
+}
+
+pub fn query_collection_stats(deps: Deps, symbol: String) -> StdResult<CollectionStatsResponse> {
+    let stats = COLLECTION_STATS.load(deps.storage, &symbol)
+        .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection stats not found for symbol: {}", symbol)))?;
+    
+    Ok(CollectionStatsResponse {
+        total_supply: stats.total_supply,
+        total_holders: stats.total_holders,
+        floor_price: stats.floor_price,
+        volume_24h: stats.volume_24h,
+        volume_7d: stats.volume_7d,
+        volume_30d: stats.volume_30d,
+        last_updated: stats.last_updated,
+    })
+}
+
+pub fn query_collection(deps: Deps, id: String) -> StdResult<CollectionResponse> {
+    let collection = COLLECTIONS.load(deps.storage, &id)
+        .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection not found with id: {}", id)))?;
+    
+    Ok(CollectionResponse {
+        id,
+        name: collection.name,
+        symbol: collection.symbol,
+        uri: collection.uri,
+        data: collection.data.map(|s| Binary::from(s.as_bytes())),
+        owner: collection.creator.to_string(),
+    })
+}
+
+pub fn query_list_collections(
+    deps: Deps,
+    start_after: Option<String>,
+    limit: Option<u32>,
+) -> StdResult<CollectionsResponse> {
+    // Validate limit if provided
+    let limit = limit.unwrap_or(30);
+    if limit > 100 {
+        return Err(cosmwasm_std::StdError::generic_err("Query limit cannot exceed 100"));
+    }
+
+    let collections = COLLECTIONS
+        .range(deps.storage, start_after.as_deref().map(Bound::exclusive), None, Order::Ascending)
+        .take(limit as usize)
+        .map(|item| {
+            let (id, collection) = item?;
+            Ok(CollectionResponse {
+                id,
+                name: collection.name,
+                symbol: collection.symbol,
+                uri: collection.uri,
+                data: collection.data.map(|s| Binary::from(s.as_bytes())),
+                owner: collection.creator.to_string(),
+            })
+        })
+        .collect::<StdResult<Vec<_>>>()?;
+
+    Ok(CollectionsResponse { collections })
+}
+
+pub fn query_collections_by_creator(deps: Deps, creator: String) -> StdResult<CollectionsResponse> {
+    let creator_addr = deps.api.addr_validate(&creator)
+        .map_err(|_| cosmwasm_std::StdError::generic_err(format!("Invalid creator address: {}", creator)))?;
+    
+    let collections = COLLECTIONS
+        .range(deps.storage, None, None, Order::Ascending)
+        .filter(|item| {
+            if let Ok((_, collection)) = item {
+                collection.creator == creator_addr
+            } else {
+                false
+            }
+        })
+        .map(|item| {
+            let (id, collection) = item?;
+            Ok(CollectionResponse {
+                id,
+                name: collection.name,
+                symbol: collection.symbol,
+                uri: collection.uri,
+                data: collection.data.map(|s| Binary::from(s.as_bytes())),
+                owner: collection.creator.to_string(),
+            })
+        })
+        .collect::<StdResult<Vec<_>>>()?;
+
+    Ok(CollectionsResponse { collections })
+}
+
+// ... rest of the existing query functions ... 

@@ -39,13 +39,13 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=2426 <!-- //code from scan -->
+CODE_ID=2429 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 
 cored q wasm code-info $CODE_ID $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
-INIT='{"admin": "testcore1eepe4c7nk5k63w4854r6fy85pe9lunp8ju87vq", "marketplace_fee_percent": 5}'
+INIT='{"admin": "testcore1thgkd00dna0xx5zd6uhawatx6udl9a5ltkq3ze", "marketplace_fee_percent": 5}'
 
 cored tx wasm instantiate $CODE_ID "$INIT" \
  --from wallet \

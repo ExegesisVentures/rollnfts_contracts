@@ -29,6 +29,7 @@ pub enum QueryMsg {
     GetCollection { id: String },
     ListCollections { start_after: Option<String>, limit: Option<u32> },
     GetCollectionsByCreator { creator: String },
+    GetCollectionStats { symbol: String },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -44,4 +45,15 @@ pub struct CollectionResponse {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct CollectionsResponse {
     pub collections: Vec<CollectionResponse>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
+pub struct CollectionStatsResponse {
+    pub total_supply: u64,
+    pub total_holders: u64,
+    pub floor_price: Option<String>,
+    pub volume_24h: String,
+    pub volume_7d: String,
+    pub volume_30d: String,
+    pub last_updated: u64,
 } 

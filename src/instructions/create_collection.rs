@@ -6,12 +6,12 @@ use coreum_wasm_sdk::{
 
 use crate::{
     error::ContractError,
-    state::collections::{Collection, COLLECTIONS},
+    state::collections::{Collection, COLLECTIONS, CollectionStats, COLLECTION_STATS},
 };
 
 pub fn execute(
     deps: DepsMut,
-    _env: Env,
+    env: Env,
     info: MessageInfo,
     name: String,
     symbol: String,
@@ -39,7 +39,19 @@ pub fn execute(
     };
 
     // Save the collection to contract state
-    COLLECTIONS.save(deps.storage, symbol.to_string(), &collection)?;
+    COLLECTIONS.save(deps.storage, &symbol, &collection)?;
+
+    // Initialize collection statistics
+    let stats = CollectionStats {
+        total_supply: 0,
+        total_holders: 0,
+        floor_price: None,
+        volume_24h: "0".to_string(),
+        volume_7d: "0".to_string(),
+        volume_30d: "0".to_string(),
+        last_updated: env.block.time.seconds(),
+    };
+    COLLECTION_STATS.save(deps.storage, &symbol, &stats)?;
 
     // Create the IssueClass message
     let msg = AssetNFTMsg::IssueClass {

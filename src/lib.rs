@@ -63,7 +63,7 @@ pub fn execute(
 pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
     match msg {
         QueryMsg::GetCollection { id } => {
-            state::collections::get_collection(deps, id)
+            state::collections::get_collection(deps, &id)
                 .map_err(|e| cosmwasm_std::StdError::generic_err(e.to_string()))
                 .and_then(|c| to_binary(&c))
         }
@@ -73,6 +73,18 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
         QueryMsg::GetCollectionsByCreator { creator } => {
             let creator_addr = deps.api.addr_validate(&creator)?;
             to_binary(&state::collections::get_collections_by_creator(deps, creator_addr)?)
+        }
+        QueryMsg::GetCollectionStats { symbol } => {
+            let stats = state::collections::COLLECTION_STATS.load(deps.storage, &symbol)?;
+            to_binary(&crate::msg::CollectionStatsResponse {
+                total_supply: stats.total_supply,
+                total_holders: stats.total_holders,
+                floor_price: stats.floor_price,
+                volume_24h: stats.volume_24h,
+                volume_7d: stats.volume_7d,
+                volume_30d: stats.volume_30d,
+                last_updated: stats.last_updated,
+            })
         }
     }
 } 

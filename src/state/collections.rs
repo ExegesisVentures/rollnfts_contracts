@@ -14,7 +14,19 @@ pub struct Collection {
     pub creator: Addr,
 }
 
-pub const COLLECTIONS: Map<String, Collection> = Map::new("collections");
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema, Default)]
+pub struct CollectionStats {
+    pub total_supply: u64,
+    pub total_holders: u64,
+    pub floor_price: Option<String>,  // Using String for decimal precision
+    pub volume_24h: String,
+    pub volume_7d: String,
+    pub volume_30d: String,
+    pub last_updated: u64,
+}
+
+pub const COLLECTIONS: Map<&str, Collection> = Map::new("collections");
+pub const COLLECTION_STATS: Map<&str, CollectionStats> = Map::new("collection_stats");
 pub const ADMIN: Map<&Addr, ()> = Map::new("admin");
 
 pub fn save_collection(
@@ -22,11 +34,11 @@ pub fn save_collection(
     id: &str,
     collection: Collection,
 ) -> Result<(), ContractError> {
-    COLLECTIONS.save(storage, id.to_string(), &collection)?;
+    COLLECTIONS.save(storage, id, &collection)?;
     Ok(())
 }
 
-pub fn get_collection(deps: Deps, id: String) -> Result<Collection, ContractError> {
+pub fn get_collection(deps: Deps, id: &str) -> Result<Collection, ContractError> {
     COLLECTIONS
         .load(deps.storage, id)
         .map_err(|_| ContractError::CollectionNotFound {})
@@ -38,7 +50,7 @@ pub fn list_collections(
     limit: Option<u32>,
 ) -> StdResult<Vec<(String, Collection)>> {
     let limit = limit.unwrap_or(30) as usize;
-    let start = start_after.map(Bound::exclusive);
+    let start = start_after.as_deref().map(Bound::exclusive);
     
     COLLECTIONS
         .range(deps.storage, start, None, Order::Ascending)
