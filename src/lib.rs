@@ -77,8 +77,8 @@ pub fn execute(
 #[entry_point]
 pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
     match msg {
-        QueryMsg::GetCollection { id } => {
-            state::collections::get_collection(deps, &id)
+        QueryMsg::GetCollection { symbol } => {
+            state::collections::get_collection(deps, &symbol)
                 .map_err(|e| cosmwasm_std::StdError::generic_err(e.to_string()))
                 .and_then(|c| to_binary(&c))
         }

@@ -32,7 +32,7 @@ pub enum ExecuteMsg {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum QueryMsg {
-    GetCollection { id: String },
+    GetCollection { symbol: String },
     ListCollections { start_after: Option<String>, limit: Option<u32> },
     GetCollectionsByCreator { creator: String },
     GetCollectionStats { symbol: String },
@@ -57,9 +57,8 @@ pub enum QueryMsg {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
 pub struct CollectionResponse {
-    pub id: String,
-    pub name: String,
     pub symbol: String,
+    pub name: String,
     pub uri: String,
     pub data: Option<Binary>,
     pub owner: String,

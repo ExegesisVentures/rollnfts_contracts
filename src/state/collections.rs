@@ -38,9 +38,9 @@ pub fn save_collection(
     Ok(())
 }
 
-pub fn get_collection(deps: Deps, id: &str) -> Result<Collection, ContractError> {
+pub fn get_collection(deps: Deps, symbol: &str) -> Result<Collection, ContractError> {
     COLLECTIONS
-        .load(deps.storage, id)
+        .load(deps.storage, symbol)
         .map_err(|_| ContractError::CollectionNotFound {})
 }
 

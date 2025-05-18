@@ -10,7 +10,7 @@ use crate::{
 
 pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
     match msg {
-        QueryMsg::GetCollection { id } => to_binary(&query_collection(deps, id)?),
+        QueryMsg::GetCollection { symbol } => to_binary(&query_collection(deps, symbol)?),
         QueryMsg::ListCollections { start_after, limit } => {
             to_binary(&query_list_collections(deps, start_after, limit)?)
         }
@@ -41,14 +41,13 @@ pub fn query_collection_stats(deps: Deps, symbol: String) -> StdResult<Collectio
     })
 }
 
-pub fn query_collection(deps: Deps, id: String) -> StdResult<CollectionResponse> {
-    let collection = COLLECTIONS.load(deps.storage, &id)
-        .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection not found with id: {}", id)))?;
+pub fn query_collection(deps: Deps, symbol: String) -> StdResult<CollectionResponse> {
+    let collection = COLLECTIONS.load(deps.storage, &symbol)
+        .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection not found with symbol: {}", symbol)))?;
     
     Ok(CollectionResponse {
-        id,
+        symbol,
         name: collection.name,
-        symbol: collection.symbol,
         uri: collection.uri,
         data: collection.data.map(|s| Binary::from(s.as_bytes())),
         owner: collection.creator.to_string(),
