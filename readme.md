@@ -29,7 +29,8 @@ export COREUM_DENOM="utestcore"
 cored keys add wallet $COREUM_CHAIN_ID_ARGS
 
 <!-- //first fund the wallet on faucet then proceed
-https://docs.coreum.dev/docs/v4/tools-and-ecosystem/faucet-->
+https://docs.coreum.dev/docs/v4/tools-and-ecosystem/faucet
+-->
 
 RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
  --from wallet --gas auto --gas-adjustment 1.3 -y -b block --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS)
@@ -39,7 +40,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=2429 <!-- //code from scan -->
+CODE_ID=2434 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 

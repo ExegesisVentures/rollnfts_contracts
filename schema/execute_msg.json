@@ -68,6 +68,48 @@
         }
       },
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "mint_n_f_t"
+      ],
+      "properties": {
+        "mint_n_f_t": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "data": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Binary"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "uri": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "uri_hash": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "additionalProperties": false
     }
   ],
   "definitions": {

@@ -21,6 +21,12 @@ pub enum ExecuteMsg {
         features: Option<Vec<u32>>,
         royalty_rate: Option<String>,
     },
+    MintNFT {
+        class_id: String,
+        uri: Option<String>,
+        uri_hash: Option<String>,
+        data: Option<Binary>,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]

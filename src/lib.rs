@@ -1,7 +1,7 @@
 use cosmwasm_std::{
     entry_point, to_binary, Binary, Deps, DepsMut, Env, MessageInfo, StdResult, Response,
 };
-use coreum_wasm_sdk::core::CoreumMsg;
+use coreum_wasm_sdk::core::{CoreumMsg, CoreumQueries};
 
 use crate::{
     error::ContractError,
@@ -13,6 +13,7 @@ pub mod error;
 pub mod instructions;
 pub mod msg;
 pub mod state;
+pub mod events;
 
 #[entry_point]
 pub fn instantiate(
@@ -28,7 +29,7 @@ pub fn instantiate(
 
 #[entry_point]
 pub fn execute(
-    deps: DepsMut,
+    deps: DepsMut<CoreumQueries>,
     env: Env,
     info: MessageInfo,
     msg: ExecuteMsg,
@@ -55,6 +56,20 @@ pub fn execute(
             uri_hash,
             features,
             royalty_rate,
+        ),
+        ExecuteMsg::MintNFT {
+            class_id,
+            uri,
+            uri_hash,
+            data,
+        } => instructions::mint_nft::execute(
+            deps,
+            env,
+            info,
+            class_id,
+            uri,
+            uri_hash,
+            data,
         ),
     }
 }

@@ -1,7 +1,7 @@
 use cosmwasm_std::{DepsMut, Env, MessageInfo, Response, CosmosMsg, Binary};
 use coreum_wasm_sdk::{
     assetnft::Msg as AssetNFTMsg,
-    core::CoreumMsg,
+    core::{CoreumMsg, CoreumQueries},
 };
 
 use crate::{
@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub fn execute(
-    deps: DepsMut,
+    deps: DepsMut<CoreumQueries>,
     env: Env,
     info: MessageInfo,
     name: String,
