@@ -71,6 +71,18 @@ pub fn execute(
             uri_hash,
             data,
         ),
+        ExecuteMsg::CreateListing {
+            class_id,
+            nft_id,
+            price,
+        } => instructions::create_listing::execute(
+            deps,
+            env,
+            info,
+            class_id,
+            nft_id,
+            price,
+        ),
     }
 }
 
@@ -112,6 +124,19 @@ pub fn query(deps: Deps, env: Env, msg: QueryMsg) -> StdResult<Binary> {
         }
         QueryMsg::GetRandomNFTs { limit } => {
             to_binary(&state::nfts::get_random_nfts(deps, env, limit)?)
+        }
+        QueryMsg::GetListing { class_id, nft_id } => {
+            to_binary(&state::listings::get_listing(deps.storage, &class_id, &nft_id)?)
+        }
+        QueryMsg::ListActiveListings { start_after, limit } => {
+            to_binary(&state::listings::list_active_listings(deps, start_after, limit)?)
+        }
+        QueryMsg::ListSellerListings { seller, start_after, limit } => {
+            let seller_addr = deps.api.addr_validate(&seller)?;
+            to_binary(&state::listings::list_seller_listings(deps, seller_addr, start_after, limit)?)
+        }
+        QueryMsg::ListCollectionListings { class_id, start_after, limit } => {
+            to_binary(&state::listings::list_collection_listings(deps, class_id, start_after, limit)?)
         }
     }
 } 

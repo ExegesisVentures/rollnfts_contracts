@@ -27,7 +27,8 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
 }
 
 pub fn query_collection_stats(deps: Deps, symbol: String) -> StdResult<CollectionStatsResponse> {
-    let stats = COLLECTION_STATS.load(deps.storage, &symbol)
+    let symbol_upper = symbol.to_uppercase();
+    let stats = COLLECTION_STATS.load(deps.storage, &symbol_upper)
         .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection stats not found for symbol: {}", symbol)))?;
     
     Ok(CollectionStatsResponse {
@@ -42,11 +43,12 @@ pub fn query_collection_stats(deps: Deps, symbol: String) -> StdResult<Collectio
 }
 
 pub fn query_collection(deps: Deps, symbol: String) -> StdResult<CollectionResponse> {
-    let collection = COLLECTIONS.load(deps.storage, &symbol)
+    let symbol_upper = symbol.to_uppercase();
+    let collection = COLLECTIONS.load(deps.storage, &symbol_upper)
         .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection not found with symbol: {}", symbol)))?;
     
     Ok(CollectionResponse {
-        symbol,
+        symbol: symbol_upper,
         name: collection.name,
         uri: collection.uri,
         data: collection.data.map(|s| Binary::from(s.as_bytes())),
@@ -69,11 +71,10 @@ pub fn query_list_collections(
         .range(deps.storage, start_after.as_deref().map(Bound::exclusive), None, Order::Ascending)
         .take(limit as usize)
         .map(|item| {
-            let (id, collection) = item?;
+            let (symbol, collection) = item?;
             Ok(CollectionResponse {
-                id,
+                symbol,
                 name: collection.name,
-                symbol: collection.symbol,
                 uri: collection.uri,
                 data: collection.data.map(|s| Binary::from(s.as_bytes())),
                 owner: collection.creator.to_string(),
@@ -98,11 +99,10 @@ pub fn query_collections_by_creator(deps: Deps, creator: String) -> StdResult<Co
             }
         })
         .map(|item| {
-            let (id, collection) = item?;
+            let (symbol, collection) = item?;
             Ok(CollectionResponse {
-                id,
+                symbol,
                 name: collection.name,
-                symbol: collection.symbol,
                 uri: collection.uri,
                 data: collection.data.map(|s| Binary::from(s.as_bytes())),
                 owner: collection.creator.to_string(),

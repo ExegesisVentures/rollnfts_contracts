@@ -32,14 +32,14 @@ pub fn execute(
     // Create the collection object
     let collection = Collection {
         name: name.clone(),
-        symbol: symbol.clone(),
+        symbol: symbol.to_uppercase(),
         uri: uri.clone(),
         data: data_str,
         creator: info.sender.clone(),
     };
 
     // Save the collection to contract state
-    COLLECTIONS.save(deps.storage, &symbol, &collection)?;
+    COLLECTIONS.save(deps.storage, &symbol.to_uppercase(), &collection)?;
 
     // Initialize collection statistics
     let stats = CollectionStats {
@@ -51,7 +51,7 @@ pub fn execute(
         volume_30d: "0".to_string(),
         last_updated: env.block.time.seconds(),
     };
-    COLLECTION_STATS.save(deps.storage, &symbol, &stats)?;
+    COLLECTION_STATS.save(deps.storage, &symbol.to_uppercase(), &stats)?;
 
     // Create the IssueClass message
     let msg = AssetNFTMsg::IssueClass {

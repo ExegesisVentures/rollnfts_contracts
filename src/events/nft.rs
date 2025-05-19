@@ -1,4 +1,4 @@
-use cosmwasm_std::{Addr, Event};
+use cosmwasm_std::{Addr, Event, Attribute};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,12 @@ pub enum NFTEvent {
         from: Addr,
         to: Addr,
     },
+    Listed {
+        class_id: String,
+        nft_id: String,
+        seller: Addr,
+        price: String,
+    },
 }
 
 impl NFTEvent {
@@ -32,8 +38,8 @@ impl NFTEvent {
                 .add_attribute("class_id", class_id)
                 .add_attribute("nft_id", nft_id)
                 .add_attribute("minter", minter)
-                .add_attribute("uri", uri.unwrap_or_default())
-                .add_attribute("data", data.unwrap_or_default()),
+                .add_attributes(uri.map(|u| Attribute::new("uri", u)))
+                .add_attributes(data.map(|d| Attribute::new("data", d))),
             
             NFTEvent::Transferred {
                 class_id,
@@ -45,6 +51,17 @@ impl NFTEvent {
                 .add_attribute("nft_id", nft_id)
                 .add_attribute("from", from)
                 .add_attribute("to", to),
+            
+            NFTEvent::Listed {
+                class_id,
+                nft_id,
+                seller,
+                price,
+            } => Event::new("nft_listed")
+                .add_attribute("class_id", class_id)
+                .add_attribute("nft_id", nft_id)
+                .add_attribute("seller", seller)
+                .add_attribute("price", price),
         }
     }
 } 

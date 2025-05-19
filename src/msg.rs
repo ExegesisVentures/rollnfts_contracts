@@ -27,6 +27,11 @@ pub enum ExecuteMsg {
         uri_hash: Option<String>,
         data: Option<Binary>,
     },
+    CreateListing {
+        class_id: String,
+        nft_id: String,
+        price: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, JsonSchema)]
@@ -52,6 +57,24 @@ pub enum QueryMsg {
     },
     GetRandomNFTs {
         limit: Option<u32>
+    },
+    GetListing {
+        class_id: String,
+        nft_id: String,
+    },
+    ListActiveListings {
+        start_after: Option<String>,
+        limit: Option<u32>,
+    },
+    ListSellerListings {
+        seller: String,
+        start_after: Option<String>,
+        limit: Option<u32>,
+    },
+    ListCollectionListings {
+        class_id: String,
+        start_after: Option<String>,
+        limit: Option<u32>,
     },
 }
 

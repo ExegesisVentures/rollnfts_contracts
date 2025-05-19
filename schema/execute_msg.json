@@ -110,6 +110,34 @@
         }
       },
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "create_listing"
+      ],
+      "properties": {
+        "create_listing": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "nft_id",
+            "price"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "nft_id": {
+              "type": "string"
+            },
+            "price": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
     }
   ],
   "definitions": {
