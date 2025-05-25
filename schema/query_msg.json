@@ -5,10 +5,65 @@
     {
       "type": "object",
       "required": [
-        "offer"
+        "params"
       ],
       "properties": {
-        "offer": {
+        "params": {
+          "type": "object",
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "class"
+      ],
+      "properties": {
+        "class": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "classes"
+      ],
+      "properties": {
+        "classes": {
+          "type": "object",
+          "required": [
+            "issuer"
+          ],
+          "properties": {
+            "issuer": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "frozen"
+      ],
+      "properties": {
+        "frozen": {
           "type": "object",
           "required": [
             "class_id",
@@ -30,11 +85,381 @@
     {
       "type": "object",
       "required": [
-        "offers"
+        "class_frozen"
       ],
       "properties": {
-        "offers": {
+        "class_frozen": {
           "type": "object",
+          "required": [
+            "account",
+            "class_id"
+          ],
+          "properties": {
+            "account": {
+              "type": "string"
+            },
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "class_frozen_accounts"
+      ],
+      "properties": {
+        "class_frozen_accounts": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "whitelisted"
+      ],
+      "properties": {
+        "whitelisted": {
+          "type": "object",
+          "required": [
+            "account",
+            "class_id",
+            "id"
+          ],
+          "properties": {
+            "account": {
+              "type": "string"
+            },
+            "class_id": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "whitelisted_accounts_for_nft"
+      ],
+      "properties": {
+        "whitelisted_accounts_for_nft": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "class_whitelisted_accounts"
+      ],
+      "properties": {
+        "class_whitelisted_accounts": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "balance"
+      ],
+      "properties": {
+        "balance": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "owner"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "owner"
+      ],
+      "properties": {
+        "owner": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "supply"
+      ],
+      "properties": {
+        "supply": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "nft"
+      ],
+      "properties": {
+        "nft": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "nfts"
+      ],
+      "properties": {
+        "nfts": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "owner": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "class_nft"
+      ],
+      "properties": {
+        "class_nft": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "classes_nft"
+      ],
+      "properties": {
+        "classes_nft": {
+          "type": "object",
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "burnt_nft"
+      ],
+      "properties": {
+        "burnt_nft": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "nft_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "nft_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "burnt_nfts_in_class"
+      ],
+      "properties": {
+        "burnt_nfts_in_class": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "external_nft"
+      ],
+      "properties": {
+        "external_nft": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "creator"
+      ],
+      "properties": {
+        "creator": {
+          "type": "object",
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "creator_collections"
+      ],
+      "properties": {
+        "creator_collections": {
+          "type": "object",
+          "required": [
+            "creator"
+          ],
+          "properties": {
+            "creator": {
+              "type": "string"
+            }
+          },
           "additionalProperties": false
         }
       },

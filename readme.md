@@ -6,11 +6,11 @@ cargo run --bin schema
 
 docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry cosmwasm/rust-optimizer:0.16.0
 
-docker run --rm -it \
+<!-- docker run --rm -it \
  -v "$(pwd)":/app \
  -w /app \
  coreum-dev \
- bash
+ bash -->
 
  <!-- to download cored on macOS -->
  <!-- curl -LO https://github.com/CoreumFoundation/coreum/releases/download/v5.0.0/cored-darwin-amd64 && chmod +x cored-darwin-amd64 && sudo mv cored-darwin-amd64 /usr/local/bin/cored -->
@@ -56,8 +56,6 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 <!-- CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]') -->
 <!-- you can get the contract address from the scan instead -->
 
-
-
-
 <!-- this is the contract -->
+
 testcore1ex88vfhje7t7jspfm6664n0qh7tqqsn9mvydsu7tp4de374uk48qdzj4d5
