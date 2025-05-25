@@ -4,10 +4,7 @@ cargo run --bin schema
 
 <!-- docker build -t coreum-dev . -->
 
-docker run --rm -v "$(pwd)":/code \
-  --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target \
- --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry \
- cosmwasm/optimizer:0.15.0
+docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry cosmwasm/rust-optimizer:0.16.0
 
 docker run --rm -it \
  -v "$(pwd)":/app \
@@ -40,7 +37,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=2440 <!-- //code from scan -->
+CODE_ID=2454 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 
@@ -58,3 +55,9 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 
 <!-- CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]') -->
 <!-- you can get the contract address from the scan instead -->
+
+
+
+
+<!-- this is the contract -->
+testcore1ex88vfhje7t7jspfm6664n0qh7tqqsn9mvydsu7tp4de374uk48qdzj4d5

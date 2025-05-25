@@ -1,38 +1,15 @@
 use cosmwasm_std::StdError;
+use cw_utils::PaymentError;
 use thiserror::Error;
 
-#[derive(Error, Debug, PartialEq)]
+#[derive(Error, Debug)]
 pub enum ContractError {
     #[error("{0}")]
     Std(#[from] StdError),
 
-    #[error("Unauthorized")]
-    Unauthorized {},
+    #[error("Payment error: {0}")]
+    Payment(#[from] PaymentError),
 
-    #[error("Collection already exists")]
-    CollectionExists {},
-
-    #[error("Collection not found")]
-    CollectionNotFound {},
-
-    #[error("NFT already exists")]
-    NFTAlreadyExists {},
-
-    #[error("NFT not found")]
-    NFTNotFound {},
-
-    #[error("Invalid URI format")]
-    InvalidUri {},
-
-    #[error("Invalid URI hash format")]
-    InvalidUriHash {},
-
-    #[error("Data too large")]
-    DataTooLarge {},
-
-    #[error("Collection is frozen")]
-    CollectionFrozen {},
-
-    #[error("Arithmetic overflow")]
-    Overflow {},
-} 
+    #[error("Need to send exactly the NFT price")]
+    InvalidFundsAmount {},
+}

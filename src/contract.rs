@@ -1,155 +1,182 @@
-use cosmwasm_std::{to_binary, Binary, Deps, Env, StdResult, Order};
-use cw_storage_plus::Bound;
-use crate::{
-    msg::{QueryMsg, CollectionResponse, CollectionsResponse, CollectionStatsResponse, NFTResponse, NFTsResponse},
-    state::{
-        collections::{Collection, COLLECTIONS, COLLECTION_STATS},
-        nfts::NFTs,
-    },
-};
+use coreum_wasm_sdk::deprecated::core::CoreumResult;
+use coreum_wasm_sdk::shim;
+use coreum_wasm_sdk::types::cosmos::authz::v1beta1::MsgExec;
+use coreum_wasm_sdk::types::cosmos::bank::v1beta1::MsgSend as BankMsg;
+use coreum_wasm_sdk::types::cosmos::base::v1beta1::Coin;
+use coreum_wasm_sdk::types::cosmos::nft::v1beta1::MsgSend;
 
+#[cfg(not(feature = "library"))]
+use cosmwasm_std::entry_point;
+use cosmwasm_std::{to_json_binary, Binary, CosmosMsg, Deps, DepsMut, Env, MessageInfo, Response, StdResult};
+use cw2::set_contract_version;
+use cw_utils::one_coin;
+use cosmwasm_schema::cw_serde;
+
+use crate::error::ContractError;
+use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg};
+use crate::state::{Offer, NFT_OFFERS};
+
+const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
+const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+#[cw_serde]
+pub struct OfferResponse {
+    pub offer: Option<Offer>,
+}
+
+#[cw_serde]
+pub struct OffersResponse {
+    pub offers: Vec<(String, String, Offer)>, // (class_id, id, offer)
+}
+
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn instantiate(
+    deps: DepsMut,
+    _env: Env,
+    _info: MessageInfo,
+    _msg: InstantiateMsg,
+) -> Result<Response, ContractError> {
+    set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
+
+    Ok(Response::new()
+        .add_attribute("contract", CONTRACT_NAME)
+        .add_attribute("action", "instantiate"))
+}
+
+#[cfg_attr(not(feature = "library"), entry_point)]
+pub fn execute(
+    deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    msg: ExecuteMsg,
+) -> CoreumResult<ContractError> {
+    match msg {
+        ExecuteMsg::OfferNft {
+            class_id,
+            id,
+            price,
+        } => offer_nft(
+            deps,
+            env,
+            info,
+            class_id,
+            id,
+            Coin {
+                denom: price.denom.to_string(),
+                amount: price.amount.to_string(),
+            },
+        ),
+        ExecuteMsg::AcceptNftOffer { class_id, id } => accept_offer(deps, env, info, class_id, id),
+    }
+}
+
+// The contract must have been granted authorization to send the NFT before execution or it will fail.
+// We will send the NFT to the contract to be able to sell it when someone provides the price.
+fn offer_nft(
+    deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    id: String,
+    price: Coin,
+) -> CoreumResult<ContractError> {
+    let nft_send = MsgSend {
+        class_id: class_id.clone(),
+        id: id.clone(),
+        sender: info.sender.to_string(),
+        receiver: env.contract.address.to_string(),
+    }
+    .to_any();
+
+    let exec = MsgExec {
+        grantee: env.contract.address.to_string(),
+        msgs: vec![shim::Any {
+            type_url: nft_send.type_url,
+            value: nft_send.value.to_vec(),
+        }],
+    };
+
+    NFT_OFFERS.save(
+        deps.storage,
+        (class_id, id),
+        &Offer {
+            address: info.sender,
+            price,
+        },
+    )?;
+
+    Ok(Response::new()
+        .add_attribute("method", "execute_offer_nft_authz")
+        .add_message(CosmosMsg::Any(exec.to_any())))
+}
+
+fn accept_offer(
+    deps: DepsMut,
+    env: Env,
+    info: MessageInfo,
+    class_id: String,
+    id: String,
+) -> CoreumResult<ContractError> {
+    let offer = NFT_OFFERS.load(deps.storage, (class_id.clone(), id.clone()))?;
+
+    let coin = one_coin(&info)?;
+    let coin = Coin {
+        denom: coin.denom.to_string(),
+        amount: coin.amount.to_string(),
+    };
+    if coin != offer.price {
+        return Err(ContractError::InvalidFundsAmount {});
+    }
+
+    let nft_send = MsgSend {
+        class_id,
+        id,
+        sender: env.contract.address.to_string(),
+        receiver: info.sender.to_string(),
+    };
+
+    let send_funds = BankMsg {
+        from_address: env.contract.address.to_string(),
+        to_address: offer.address.to_string(),
+        amount: info
+            .funds
+            .iter()
+            .map(|coin| Coin {
+                denom: coin.denom.clone(),
+                amount: coin.amount.to_string(),
+            })
+            .collect::<Vec<Coin>>(),
+    };
+
+    Ok(Response::new()
+        .add_attribute("method", "execute_accept_nft_offer")
+        .add_messages([
+            CosmosMsg::Any(nft_send.to_any()),
+            CosmosMsg::Any(send_funds.to_any()),
+        ]))
+}
+
+#[cfg_attr(not(feature = "library"), entry_point)]
 pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
     match msg {
-        QueryMsg::GetCollection { symbol } => to_binary(&query_collection(deps, symbol)?),
-        QueryMsg::ListCollections { start_after, limit } => {
-            to_binary(&query_list_collections(deps, start_after, limit)?)
-        }
-        QueryMsg::GetCollectionsByCreator { creator } => {
-            to_binary(&query_collections_by_creator(deps, creator)?)
-        }
-        QueryMsg::GetCollectionStats { symbol } => {
-            to_binary(&query_collection_stats(deps, symbol)?)
-        }
-        QueryMsg::ListNFTsInClass { class_id, start_after, limit } => {
-            to_binary(&query_nfts_in_class(deps, class_id, start_after, limit)?)
-        }
+        QueryMsg::Offer { class_id, id } => to_json_binary(&query_offer(deps, class_id, id)?),
+        QueryMsg::Offers {} => to_json_binary(&query_offers(deps)?),
     }
 }
 
-pub fn query_collection_stats(deps: Deps, symbol: String) -> StdResult<CollectionStatsResponse> {
-    let symbol_upper = symbol.to_uppercase();
-    let stats = COLLECTION_STATS.load(deps.storage, &symbol_upper)
-        .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection stats not found for symbol: {}", symbol)))?;
-    
-    Ok(CollectionStatsResponse {
-        total_supply: stats.total_supply,
-        total_holders: stats.total_holders,
-        floor_price: stats.floor_price,
-        volume_24h: stats.volume_24h,
-        volume_7d: stats.volume_7d,
-        volume_30d: stats.volume_30d,
-        last_updated: stats.last_updated,
-    })
+fn query_offer(deps: Deps, class_id: String, id: String) -> StdResult<OfferResponse> {
+    let offer = NFT_OFFERS.may_load(deps.storage, (class_id, id))?;
+    Ok(OfferResponse { offer })
 }
 
-pub fn query_collection(deps: Deps, symbol: String) -> StdResult<CollectionResponse> {
-    let symbol_upper = symbol.to_uppercase();
-    let collection = COLLECTIONS.load(deps.storage, &symbol_upper)
-        .map_err(|_| cosmwasm_std::StdError::not_found(format!("Collection not found with symbol: {}", symbol)))?;
-    
-    Ok(CollectionResponse {
-        symbol: symbol_upper,
-        name: collection.name,
-        uri: collection.uri,
-        data: collection.data.map(|s| Binary::from(s.as_bytes())),
-        owner: collection.creator.to_string(),
-    })
-}
-
-pub fn query_list_collections(
-    deps: Deps,
-    start_after: Option<String>,
-    limit: Option<u32>,
-) -> StdResult<CollectionsResponse> {
-    // Validate limit if provided
-    let limit = limit.unwrap_or(30);
-    if limit > 100 {
-        return Err(cosmwasm_std::StdError::generic_err("Query limit cannot exceed 100"));
-    }
-
-    let collections = COLLECTIONS
-        .range(deps.storage, start_after.as_deref().map(Bound::exclusive), None, Order::Ascending)
-        .take(limit as usize)
+fn query_offers(deps: Deps) -> StdResult<OffersResponse> {
+    let offers = NFT_OFFERS
+        .range(deps.storage, None, None, cosmwasm_std::Order::Ascending)
         .map(|item| {
-            let (symbol, collection) = item?;
-            Ok(CollectionResponse {
-                symbol,
-                name: collection.name,
-                uri: collection.uri,
-                data: collection.data.map(|s| Binary::from(s.as_bytes())),
-                owner: collection.creator.to_string(),
-            })
+            let ((class_id, id), offer) = item?;
+            Ok((class_id, id, offer))
         })
         .collect::<StdResult<Vec<_>>>()?;
-
-    Ok(CollectionsResponse { collections })
-}
-
-pub fn query_collections_by_creator(deps: Deps, creator: String) -> StdResult<CollectionsResponse> {
-    let creator_addr = deps.api.addr_validate(&creator)
-        .map_err(|_| cosmwasm_std::StdError::generic_err(format!("Invalid creator address: {}", creator)))?;
     
-    let collections = COLLECTIONS
-        .range(deps.storage, None, None, Order::Ascending)
-        .filter(|item| {
-            if let Ok((_, collection)) = item {
-                collection.creator == creator_addr
-            } else {
-                false
-            }
-        })
-        .map(|item| {
-            let (symbol, collection) = item?;
-            Ok(CollectionResponse {
-                symbol,
-                name: collection.name,
-                uri: collection.uri,
-                data: collection.data.map(|s| Binary::from(s.as_bytes())),
-                owner: collection.creator.to_string(),
-            })
-        })
-        .collect::<StdResult<Vec<_>>>()?;
-
-    Ok(CollectionsResponse { collections })
+    Ok(OffersResponse { offers })
 }
-
-pub fn query_nfts_in_class(
-    deps: Deps,
-    class_id: String,
-    start_after: Option<String>,
-    limit: Option<u32>,
-) -> StdResult<NFTsResponse> {
-    // Validate limit if provided
-    let limit = limit.unwrap_or(30);
-    if limit > 100 {
-        return Err(cosmwasm_std::StdError::generic_err("Query limit cannot exceed 100"));
-    }
-
-    // Get NFTs for the class
-    let nfts = NFTs
-        .prefix(&class_id)
-        .range(
-            deps.storage,
-            start_after.as_deref().map(Bound::exclusive),
-            None,
-            Order::Ascending,
-        )
-        .take(limit as usize)
-        .map(|item| {
-            let (id, nft) = item?;
-            Ok(NFTResponse {
-                id,
-                class_id: nft.class_id,
-                uri: nft.uri,
-                uri_hash: nft.uri_hash,
-                data: nft.data,
-                minter: nft.minter.to_string(),
-                minted_at: nft.minted_at,
-            })
-        })
-        .collect::<StdResult<Vec<_>>>()?;
-
-    Ok(NFTsResponse { nfts })
-}
-
-// ... rest of the existing query functions ... 
