@@ -4,6 +4,7 @@ cargo run --bin schema
 
 <!-- docker build -t coreum-dev . -->
 
+
 docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry cosmwasm/rust-optimizer:0.16.0
 
 <!-- docker run --rm -it \
@@ -11,6 +12,10 @@ docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)
  -w /app \
  coreum-dev \
  bash -->
+
+docker exec -it coreum-cored-container /bin/bash
+
+cd /app
 
  <!-- to download cored on macOS -->
  <!-- curl -LO https://github.com/CoreumFoundation/coreum/releases/download/v5.0.0/cored-darwin-amd64 && chmod +x cored-darwin-amd64 && sudo mv cored-darwin-amd64 /usr/local/bin/cored -->
@@ -37,7 +42,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=2455 <!-- //code from scan -->
+CODE_ID=2461 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 
@@ -58,4 +63,4 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 
 <!-- this is the contract -->
 
-testcore17nczm24sljzjww7wq45epudf3crfhjgks3464yywx54n5m73uxpsg2sxxh
+testcore1a3zu80wspztxpfkzt5njveqkaz8sy3zg5lfdu7w0v5rlxyyy3ecs4q6dk9
