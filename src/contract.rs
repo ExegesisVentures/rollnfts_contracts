@@ -14,7 +14,7 @@ use cosmwasm_schema::cw_serde;
 
 use crate::error::ContractError;
 use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg, CollectionStatsResponse};
-use crate::state::{Offer, NFT_OFFERS, CollectionStats, COLLECTION_STATS};
+use crate::state::{Offer, NFT_OFFERS, CollectionStats, COLLECTION_STATS, ADMIN, TREASURY, FEE_PERCENTAGE};
 
 const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
 const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -33,14 +33,36 @@ pub struct OffersResponse {
 pub fn instantiate(
     deps: DepsMut,
     _env: Env,
-    _info: MessageInfo,
-    _msg: InstantiateMsg,
+    info: MessageInfo,
+    msg: InstantiateMsg,
 ) -> Result<Response, ContractError> {
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
+    // Save the contract admin (the address that instantiated the contract)
+    ADMIN.save(deps.storage, &info.sender)?;
+
+    // Validate and save the treasury address
+    let treasury = deps.api.addr_validate(&msg.treasury)?;
+    TREASURY.save(deps.storage, &treasury)?;
+
+    // Validate fee (must be between 0 and 1)
+    if msg.fee_percentage > 1 {
+        return Err(ContractError::InvalidFeePercentage {});
+    }
+    FEE_PERCENTAGE.save(deps.storage, &msg.fee_percentage)?;
+
     Ok(Response::new()
         .add_attribute("contract", CONTRACT_NAME)
-        .add_attribute("action", "instantiate"))
+        .add_attribute("action", "instantiate")
+        .add_attribute("admin", info.sender)
+        .add_attribute("treasury", treasury)
+        .add_attribute("fee", format!("{:.2}", msg.fee_percentage)))
+}
+
+// Helper function to calculate fee amount
+fn calculate_fee(amount: u128, fee_percentage: u64) -> u128 {
+    // Direct multiplication with decimal fee
+    (amount as f64 * fee_percentage as f64) as u128
 }
 
 #[cfg_attr(not(feature = "library"), entry_point)]

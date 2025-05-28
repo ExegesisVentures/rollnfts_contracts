@@ -12,4 +12,7 @@ pub enum ContractError {
 
     #[error("Need to send exactly the NFT price")]
     InvalidFundsAmount {},
+
+    #[error("Fee percentage must be between 0 and 100 (0% to 100%)")]
+    InvalidFeePercentage {},
 }
