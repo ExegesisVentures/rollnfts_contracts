@@ -13,8 +13,8 @@ use cw_utils::one_coin;
 use cosmwasm_schema::cw_serde;
 
 use crate::error::ContractError;
-use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg};
-use crate::state::{Offer, NFT_OFFERS};
+use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg, CollectionStatsResponse};
+use crate::state::{Offer, NFT_OFFERS, CollectionStats, COLLECTION_STATS};
 
 const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
 const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -96,6 +96,32 @@ fn offer_nft(
         }],
     };
 
+    // Update collection statistics
+    let stats = COLLECTION_STATS.may_load(deps.storage, class_id.clone())?;
+    let new_stats = match stats {
+        Some(mut stats) => {
+            // Update floor price if new price is lower
+            if price.amount < stats.floor_price.amount {
+                stats.floor_price = price.clone();
+            }
+            // Update average price
+            let total = stats.average_price.amount.parse::<u128>().unwrap() * stats.listed_count as u128;
+            let new_total = total + price.amount.parse::<u128>().unwrap();
+            stats.average_price = Coin {
+                denom: price.denom.clone(),
+                amount: (new_total / (stats.listed_count + 1) as u128).to_string(),
+            };
+            stats.listed_count += 1;
+            stats
+        }
+        None => CollectionStats {
+            floor_price: price.clone(),
+            average_price: price.clone(),
+            listed_count: 1,
+        },
+    };
+    COLLECTION_STATS.save(deps.storage, class_id.clone(), &new_stats)?;
+
     NFT_OFFERS.save(
         deps.storage,
         (class_id, id),
@@ -128,7 +154,50 @@ fn accept_offer(
         return Err(ContractError::InvalidFundsAmount {});
     }
 
-    // Remove the offer after validating the payment
+    // Update collection statistics
+    let mut stats = COLLECTION_STATS.load(deps.storage, class_id.clone())?;
+    
+    // Update average price
+    if stats.listed_count > 1 {
+        let total = stats.average_price.amount.parse::<u128>().unwrap() * stats.listed_count as u128;
+        let new_total = total - offer.price.amount.parse::<u128>().unwrap();
+        stats.average_price = Coin {
+            denom: offer.price.denom.clone(),
+            amount: (new_total / (stats.listed_count - 1) as u128).to_string(),
+        };
+    } else {
+        // If this was the last NFT, reset average price to 0
+        stats.average_price = Coin {
+            denom: offer.price.denom.clone(),
+            amount: "0".to_string(),
+        };
+    }
+    stats.listed_count -= 1;
+
+    // If this was the floor price, we need to find the new floor price
+    if offer.price.amount == stats.floor_price.amount {
+        // Find new floor price from remaining offers
+        let mut new_floor: Option<Coin> = None;
+        for item in NFT_OFFERS.range(deps.storage, None, None, cosmwasm_std::Order::Ascending) {
+            let ((offer_class_id, _), offer) = item?;
+            if offer_class_id == class_id {
+                if new_floor.is_none() || offer.price.amount < new_floor.as_ref().unwrap().amount {
+                    new_floor = Some(offer.price.clone());
+                }
+            }
+        }
+        stats.floor_price = new_floor.unwrap_or(Coin {
+            denom: offer.price.denom,
+            amount: "0".to_string(),
+        });
+    }
+
+    // If this was the last NFT, remove the collection stats
+    if stats.listed_count == 0 {
+        COLLECTION_STATS.remove(deps.storage, class_id.clone());
+    } else {
+        COLLECTION_STATS.save(deps.storage, class_id.clone(), &stats)?;
+    }
     NFT_OFFERS.remove(deps.storage, (class_id.clone(), id.clone()));
 
     let nft_send = MsgSend {
@@ -164,6 +233,7 @@ pub fn query(deps: Deps, _env: Env, msg: QueryMsg) -> StdResult<Binary> {
     match msg {
         QueryMsg::Offer { class_id, id } => to_json_binary(&query_offer(deps, class_id, id)?),
         QueryMsg::Offers {} => to_json_binary(&query_offers(deps)?),
+        QueryMsg::CollectionStats { class_id } => to_json_binary(&query_collection_stats(deps, class_id)?),
     }
 }
 
@@ -182,4 +252,9 @@ fn query_offers(deps: Deps) -> StdResult<OffersResponse> {
         .collect::<StdResult<Vec<_>>>()?;
     
     Ok(OffersResponse { offers })
+}
+
+fn query_collection_stats(deps: Deps, class_id: String) -> StdResult<CollectionStatsResponse> {
+    let stats = COLLECTION_STATS.may_load(deps.storage, class_id)?;
+    Ok(CollectionStatsResponse { stats })
 }

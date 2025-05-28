@@ -37,7 +37,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=2464 <!-- //code from scan -->
+CODE_ID=2466 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 
@@ -56,8 +56,6 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 <!-- CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]') -->
 <!-- you can get the contract address from the scan instead -->
 
-
-
-
 <!-- this is the contract. -->
-testcore1leh4883hcwvv65hpw8rcs72p69n8xdyfeqt4p3sm3u3k9tmhsy2qd4raek
+
+testcore1aejtl4nefgyhf3chqmpqtfgwwqjnk9g86rs93l0cn54ycn88at7saqv5zy

@@ -1,5 +1,6 @@
 use cosmwasm_schema::cw_serde;
 use cosmwasm_std::Coin;
+use crate::state::CollectionStats;
 
 #[cw_serde]
 pub struct InstantiateMsg {}
@@ -23,4 +24,11 @@ pub enum QueryMsg {
     Offer { class_id: String, id: String },
     // Query to get all offers
     Offers {},
+    // Query to get collection statistics
+    CollectionStats { class_id: String },
+}
+
+#[cw_serde]
+pub struct CollectionStatsResponse {
+    pub stats: Option<CollectionStats>,
 }
