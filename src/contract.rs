@@ -144,7 +144,7 @@ fn mint_immutable(
     data: Option<Binary>,
     recipient: Option<String>,
 ) -> Result<Response, ContractError> {
-    // assert_owner(deps.storage, &info.sender)?;
+    /// assert_owner(deps.storage, &info.sender)?;
 
     let data = data.map(|data| {
         DataBytes {
