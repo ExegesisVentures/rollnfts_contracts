@@ -128,6 +128,9 @@ fn accept_offer(
         return Err(ContractError::InvalidFundsAmount {});
     }
 
+    // Remove the offer after validating the payment
+    NFT_OFFERS.remove(deps.storage, (class_id.clone(), id.clone()));
+
     let nft_send = MsgSend {
         class_id,
         id,

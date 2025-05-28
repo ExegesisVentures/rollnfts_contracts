@@ -9,7 +9,7 @@ docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)
 docker run --rm -it \
  -v "$(pwd)":/app \
  -w /app \
- coreum-dev \
+ coreum-cored \
  bash
 
  <!-- to download cored on macOS -->
@@ -37,7 +37,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=2454 <!-- //code from scan -->
+CODE_ID=2464 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 
@@ -59,5 +59,5 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 
 
 
-<!-- this is the contract -->
-testcore1ex88vfhje7t7jspfm6664n0qh7tqqsn9mvydsu7tp4de374uk48qdzj4d5
+<!-- this is the contract. -->
+testcore1leh4883hcwvv65hpw8rcs72p69n8xdyfeqt4p3sm3u3k9tmhsy2qd4raek
