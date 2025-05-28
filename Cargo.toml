@@ -8,6 +8,10 @@ description = "NFT Marketplace smart contract for Coreum blockchain"
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[features]
+default = []
+library = []
+
 [dependencies]
 thiserror = "1.0.59"
 cosmwasm-std = { version = "2.1.4", features = ["cosmwasm_2_0", "stargate"] }

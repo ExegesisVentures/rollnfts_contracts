@@ -176,6 +176,15 @@ fn accept_offer(
         return Err(ContractError::InvalidFundsAmount {});
     }
 
+    // Calculate fee amount
+    let price_amount = offer.price.amount.parse::<u128>()?;
+    let fee_percentage = FEE_PERCENTAGE.load(deps.storage)?;
+    let fee_amount = calculate_fee(price_amount, fee_percentage);
+    let seller_amount = price_amount - fee_amount;
+
+    // Clone denom for multiple uses
+    let denom = offer.price.denom.clone();
+
     // Update collection statistics
     let mut stats = COLLECTION_STATS.load(deps.storage, class_id.clone())?;
     
@@ -222,6 +231,7 @@ fn accept_offer(
     }
     NFT_OFFERS.remove(deps.storage, (class_id.clone(), id.clone()));
 
+    // Send NFT to buyer
     let nft_send = MsgSend {
         class_id,
         id,
@@ -229,24 +239,35 @@ fn accept_offer(
         receiver: info.sender.to_string(),
     };
 
-    let send_funds = BankMsg {
+    // Send payment to seller (minus fee)
+    let send_to_seller = BankMsg {
         from_address: env.contract.address.to_string(),
         to_address: offer.address.to_string(),
-        amount: info
-            .funds
-            .iter()
-            .map(|coin| Coin {
-                denom: coin.denom.clone(),
-                amount: coin.amount.to_string(),
-            })
-            .collect::<Vec<Coin>>(),
+        amount: vec![Coin {
+            denom: denom.clone(),
+            amount: seller_amount.to_string(),
+        }],
+    };
+
+    // Send fee to treasury
+    let treasury = TREASURY.load(deps.storage)?;
+    let send_to_treasury = BankMsg {
+        from_address: env.contract.address.to_string(),
+        to_address: treasury.to_string(),
+        amount: vec![Coin {
+            denom,
+            amount: fee_amount.to_string(),
+        }],
     };
 
     Ok(Response::new()
         .add_attribute("method", "execute_accept_nft_offer")
+        .add_attribute("fee_amount", fee_amount.to_string())
+        .add_attribute("seller_amount", seller_amount.to_string())
         .add_messages([
             CosmosMsg::Any(nft_send.to_any()),
-            CosmosMsg::Any(send_funds.to_any()),
+            CosmosMsg::Any(send_to_seller.to_any()),
+            CosmosMsg::Any(send_to_treasury.to_any()),
         ]))
 }
 
