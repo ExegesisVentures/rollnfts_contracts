@@ -1,10 +1,4 @@
-- address: testcore1c4hhpgak59ype4dtsgl78ha49nc8xxdf3e8l2r
+- address: testcore10cqr407x6fpk7mk9787qnnpuef3dt34y3ukqyh
   name: wallet
-  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"AwPI+G2vkq1gFJDtg0ztrUPvGWzH26uH/LA/64KrEOcn"}'
+  pubkey: '{"@type":"/cosmos.crypto.secp256k1.PubKey","key":"AoAh8+58fdWjNGTwkHAYucHXFtSlIER/SxUmi5sPpcHx"}'
   type: local
-
-
-**Important** write this mnemonic phrase in a safe place.
-It is the only way to recover your account if you ever forget your password.
-
-index laptop ordinary bulk veteran feed ostrich honey velvet unaware aim leave elephant muscle burger where vanish organ peanut month unfold swear north pull

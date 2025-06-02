@@ -19,6 +19,10 @@ use crate::state::{Offer, NFT_OFFERS, CollectionStats, COLLECTION_STATS, ADMIN, 
 const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
 const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Add these constants at the top of the file after the existing constants
+const DEFAULT_TREASURY: &str = "testcore17w0x8gmxdd03kztlsnlwp7qhyh3hl7yc08zzxj"; // Replace with your desired default treasury address
+const DEFAULT_FEE_PERCENTAGE: u64 = 25; // 25% fee (0.25)
+
 #[cw_serde]
 pub struct OfferResponse {
     pub offer: Option<Offer>,
@@ -34,7 +38,7 @@ pub fn instantiate(
     deps: DepsMut,
     _env: Env,
     info: MessageInfo,
-    msg: InstantiateMsg,
+    _msg: InstantiateMsg,
 ) -> Result<Response, ContractError> {
     set_contract_version(deps.storage, CONTRACT_NAME, CONTRACT_VERSION)?;
 
@@ -42,27 +46,29 @@ pub fn instantiate(
     ADMIN.save(deps.storage, &info.sender)?;
 
     // Validate and save the treasury address
-    let treasury = deps.api.addr_validate(&msg.treasury)?;
+    let treasury = deps.api.addr_validate(DEFAULT_TREASURY)?;
     TREASURY.save(deps.storage, &treasury)?;
 
-    // Validate fee (must be between 0 and 1)
-    if msg.fee_percentage > 1 {
+    // Validate fee percentage is between 0 and 100
+    if DEFAULT_FEE_PERCENTAGE > 100 {
         return Err(ContractError::InvalidFeePercentage {});
     }
-    FEE_PERCENTAGE.save(deps.storage, &msg.fee_percentage)?;
+    FEE_PERCENTAGE.save(deps.storage, &DEFAULT_FEE_PERCENTAGE)?;
 
     Ok(Response::new()
         .add_attribute("contract", CONTRACT_NAME)
         .add_attribute("action", "instantiate")
         .add_attribute("admin", info.sender)
         .add_attribute("treasury", treasury)
-        .add_attribute("fee", format!("{:.2}", msg.fee_percentage)))
+        .add_attribute("fee", format!("{:.2}", DEFAULT_FEE_PERCENTAGE as f64 / 100.0)))
 }
 
 // Helper function to calculate fee amount
 fn calculate_fee(amount: u128, fee_percentage: u64) -> u128 {
-    // Direct multiplication with decimal fee
-    (amount as f64 * fee_percentage as f64) as u128
+    // Convert fee_percentage to decimal (e.g., 25 -> 0.25)
+    let decimal_fee = fee_percentage as f64 / 100.0;
+    // Calculate fee amount
+    (amount as f64 * decimal_fee) as u128
 }
 
 #[cfg_attr(not(feature = "library"), entry_point)]

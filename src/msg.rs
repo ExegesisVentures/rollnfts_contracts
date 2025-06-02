@@ -3,10 +3,7 @@ use cosmwasm_std::Coin;
 use crate::state::CollectionStats;
 
 #[cw_serde]
-pub struct InstantiateMsg {
-    pub treasury: String,
-    pub fee_percentage: u64, // as decimal (e.g., 0.25 = 25%)
-}
+pub struct InstantiateMsg {}
 
 #[cw_serde]
 pub enum ExecuteMsg {
