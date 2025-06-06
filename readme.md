@@ -7,15 +7,12 @@ cargo run --bin schema
 
 docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry cosmwasm/rust-optimizer:0.16.0
 
-<!-- docker run --rm -it \
- -v "$(pwd)":/app \
- -w /app \
- coreum-dev \
- bash -->
+docker run --rm -it
+-v "$(pwd)":/app
+-w /app
+coreum-cored
+bash
 
-docker exec -it coreum-cored-container /bin/bash
-
-cd /app
 
  <!-- to download cored on macOS -->
  <!-- curl -LO https://github.com/CoreumFoundation/coreum/releases/download/v5.0.0/cored-darwin-amd64 && chmod +x cored-darwin-amd64 && sudo mv cored-darwin-amd64 /usr/local/bin/cored -->
