@@ -61,4 +61,4 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 
 <!-- this is the contract -->
 
-testcore1a3zu80wspztxpfkzt5njveqkaz8sy3zg5lfdu7w0v5rlxyyy3ecs4q6dk9
+core1shj06xgx5gsf5lphqnqf2l3vt2myvvc8ycyp2u6vcmryjjfqrvcqk02lp7
