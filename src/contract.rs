@@ -95,7 +95,83 @@ pub fn execute(
             },
         ),
         ExecuteMsg::AcceptNftOffer { class_id, id } => accept_offer(deps, env, info, class_id, id),
+        ExecuteMsg::UpdateAdmin { new_admin } => update_admin(deps, info, new_admin),
+        ExecuteMsg::UpdateTreasury { new_treasury } => update_treasury(deps, info, new_treasury),
+        ExecuteMsg::UpdateFeePercentage { new_fee_percentage } => {
+            update_fee_percentage(deps, info, new_fee_percentage)
+        }
     }
+}
+
+// Helper function to check if sender is admin
+fn assert_admin(deps: &Deps, info: &MessageInfo) -> Result<(), ContractError> {
+    let admin = ADMIN.load(deps.storage)?;
+    if info.sender != admin {
+        return Err(ContractError::Unauthorized {});
+    }
+    Ok(())
+}
+
+// Update admin function
+fn update_admin(
+    deps: DepsMut,
+    info: MessageInfo,
+    new_admin: String,
+) -> CoreumResult<ContractError> {
+    // Check if sender is current admin
+    assert_admin(&deps.as_ref(), &info)?;
+
+    // Validate new admin address
+    let new_admin_addr = deps.api.addr_validate(&new_admin)?;
+
+    // Update admin
+    ADMIN.save(deps.storage, &new_admin_addr)?;
+
+    Ok(Response::new()
+        .add_attribute("method", "update_admin")
+        .add_attribute("new_admin", new_admin))
+}
+
+// Update treasury function
+fn update_treasury(
+    deps: DepsMut,
+    info: MessageInfo,
+    new_treasury: String,
+) -> CoreumResult<ContractError> {
+    // Check if sender is admin
+    assert_admin(&deps.as_ref(), &info)?;
+
+    // Validate new treasury address
+    let new_treasury_addr = deps.api.addr_validate(&new_treasury)?;
+
+    // Update treasury
+    TREASURY.save(deps.storage, &new_treasury_addr)?;
+
+    Ok(Response::new()
+        .add_attribute("method", "update_treasury")
+        .add_attribute("new_treasury", new_treasury))
+}
+
+// Update fee percentage function
+fn update_fee_percentage(
+    deps: DepsMut,
+    info: MessageInfo,
+    new_fee_percentage: u64,
+) -> CoreumResult<ContractError> {
+    // Check if sender is admin
+    assert_admin(&deps.as_ref(), &info)?;
+
+    // Validate fee percentage
+    if new_fee_percentage > 100 {
+        return Err(ContractError::InvalidFeePercentage {});
+    }
+
+    // Update fee percentage
+    FEE_PERCENTAGE.save(deps.storage, &new_fee_percentage)?;
+
+    Ok(Response::new()
+        .add_attribute("method", "update_fee_percentage")
+        .add_attribute("new_fee_percentage", new_fee_percentage.to_string()))
 }
 
 // The contract must have been granted authorization to send the NFT before execution or it will fail.

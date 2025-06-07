@@ -16,6 +16,15 @@ pub enum ExecuteMsg {
         class_id: String,
         id: String,
     },
+    UpdateAdmin {
+        new_admin: String,
+    },
+    UpdateTreasury {
+        new_treasury: String,
+    },
+    UpdateFeePercentage {
+        new_fee_percentage: u64,
+    },
 }
 
 #[cw_serde]

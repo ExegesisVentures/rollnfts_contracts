@@ -55,6 +55,71 @@
         }
       },
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "update_admin"
+      ],
+      "properties": {
+        "update_admin": {
+          "type": "object",
+          "required": [
+            "new_admin"
+          ],
+          "properties": {
+            "new_admin": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "update_treasury"
+      ],
+      "properties": {
+        "update_treasury": {
+          "type": "object",
+          "required": [
+            "new_treasury"
+          ],
+          "properties": {
+            "new_treasury": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "update_fee_percentage"
+      ],
+      "properties": {
+        "update_fee_percentage": {
+          "type": "object",
+          "required": [
+            "new_fee_percentage"
+          ],
+          "properties": {
+            "new_fee_percentage": {
+              "type": "integer",
+              "format": "uint64",
+              "minimum": 0.0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     }
   ],
   "definitions": {

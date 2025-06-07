@@ -4,24 +4,30 @@ cargo run --bin schema
 
 docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry cosmwasm/rust-optimizer:0.16.0
 
-docker run --rm -it -v "$(pwd)":/app -w /app coreum-cored bash
 
-export COREUM_CHAIN_ID_ARGS="--chain-id=coreum-mainnet-1" export COREUM_NODE_ARGS="--node=https://coreum-rpc.publicnode.com:443" export COREUM_DENOM="ucore"
+export COREUM_CHAIN_ID_ARGS="--chain-id=coreum-mainnet-1" 
+export COREUM_NODE_ARGS="--node=https://coreum-rpc.publicnode.com:443" 
+export COREUM_DENOM="ucore"
 
+
+<!-- if you want to create a new wallet -->
 cored keys add mainnet-wallet $COREUM_CHAIN_ID_ARGS
 
-RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm
---from mainnet-wallet --gas auto --gas-adjustment 1.3 -y -b block --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS)
+<!-- if you want to recover a wallet instead -->
+cored keys add mainnet-wallet --recover
 
-CODE_ID=
+
+RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm --from mainnet-wallet --gas auto --gas-adjustment 1.3 -y -b block --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS)
+
+CODE_ID=270
 
 cored q wasm code-info $CODE_ID $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
 INIT='{}'
 
 cored tx wasm instantiate $CODE_ID "$INIT" \
- --from wallet \
- --label "NFT Marketplace" \
+ --from mainnet-wallet \
+ --label "NFT sales interaction contract" \
  -b block -y \
  --no-admin $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
@@ -38,4 +44,4 @@ cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COR
 
 <!-- this is the contract. -->
 
-testcore1aejtl4nefgyhf3chqmpqtfgwwqjnk9g86rs93l0cn54ycn88at7saqv5zy
+core1v9waws3tvtchpw3jmcrpd28wg2tgxekvzwfym566d0mlqdu3ufrqz5ezy8

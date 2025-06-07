@@ -19,4 +19,7 @@ pub enum ContractError {
 
     #[error("Failed to parse integer: {0}")]
     ParseInt(#[from] ParseIntError),
+
+    #[error("Unauthorized: only admin can perform this action")]
+    Unauthorized {},
 }
