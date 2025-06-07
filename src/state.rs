@@ -10,6 +10,9 @@ pub const NFT_OFFERS: Map<(String, String), Offer> = Map::new("nft_offers");
 // We keep collection statistics here, key is class_id
 pub const COLLECTION_STATS: Map<String, CollectionStats> = Map::new("collection_stats");
 
+// Add a new storage map to track holders
+pub const HOLDERS: Map<String, Vec<Addr>> = Map::new("holders"); // class_id -> list of holder addresses
+
 // Contract admin address
 pub const ADMIN: Item<Addr> = Item::new("admin");
 
@@ -30,4 +33,11 @@ pub struct CollectionStats {
     pub floor_price: Coin,
     pub average_price: Coin,
     pub listed_count: u64,
+    pub total_nfts_listed: u64,  // Total NFTs ever listed
+    pub total_sales: u64,        // Total number of sales
+    pub total_volume: Coin,      // Total sales volume
+    pub unique_holders: u64,     // Number of unique holders
+    pub top_sale_price: Coin,    // Highest sale price in collection
+    pub last_floor_price: Option<Coin>,  // Last known floor price
+    pub last_update_time: u64,  // Timestamp of last update
 }

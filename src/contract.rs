@@ -14,13 +14,13 @@ use cosmwasm_schema::cw_serde;
 
 use crate::error::ContractError;
 use crate::msg::{ExecuteMsg, InstantiateMsg, QueryMsg, CollectionStatsResponse};
-use crate::state::{Offer, NFT_OFFERS, CollectionStats, COLLECTION_STATS, ADMIN, TREASURY, FEE_PERCENTAGE};
+use crate::state::{Offer, NFT_OFFERS, CollectionStats, COLLECTION_STATS, ADMIN, TREASURY, FEE_PERCENTAGE, HOLDERS};
 
 const CONTRACT_NAME: &str = env!("CARGO_PKG_NAME");
 const CONTRACT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 // Add these constants at the top of the file after the existing constants
-const DEFAULT_TREASURY: &str = "testcore17w0x8gmxdd03kztlsnlwp7qhyh3hl7yc08zzxj"; // Replace with your desired default treasury address
+const DEFAULT_TREASURY: &str = "core17w0x8gmxdd03kztlsnlwp7qhyh3hl7ycenelfy"; // Replace with your desired default treasury address
 const DEFAULT_FEE_PERCENTAGE: u64 = 25; // 25% fee (0.25)
 
 #[cw_serde]
@@ -130,6 +130,7 @@ fn offer_nft(
         Some(mut stats) => {
             // Update floor price if new price is lower
             if price.amount < stats.floor_price.amount {
+                stats.last_floor_price = Some(stats.floor_price.clone());
                 stats.floor_price = price.clone();
             }
             // Update average price
@@ -140,15 +141,37 @@ fn offer_nft(
                 amount: (new_total / (stats.listed_count + 1) as u128).to_string(),
             };
             stats.listed_count += 1;
+            stats.total_nfts_listed += 1;
+            stats.last_update_time = env.block.time.seconds();
             stats
         }
         None => CollectionStats {
             floor_price: price.clone(),
             average_price: price.clone(),
             listed_count: 1,
+            total_nfts_listed: 1,
+            total_sales: 0,
+            total_volume: Coin {
+                denom: price.denom.clone(),
+                amount: "0".to_string(),
+            },
+            unique_holders: 1,
+            top_sale_price: Coin {
+                denom: price.denom.clone(),
+                amount: "0".to_string(),
+            },
+            last_floor_price: None,
+            last_update_time: env.block.time.seconds(),
         },
     };
     COLLECTION_STATS.save(deps.storage, class_id.clone(), &new_stats)?;
+
+    // Update holders list
+    let mut holders = HOLDERS.may_load(deps.storage, class_id.clone())?.unwrap_or_default();
+    if !holders.contains(&info.sender) {
+        holders.push(info.sender.clone());
+        HOLDERS.save(deps.storage, class_id.clone(), &holders)?;
+    }
 
     NFT_OFFERS.save(
         deps.storage,
@@ -194,6 +217,23 @@ fn accept_offer(
     // Update collection statistics
     let mut stats = COLLECTION_STATS.load(deps.storage, class_id.clone())?;
     
+    // Update sales statistics
+    stats.total_sales += 1;
+    let current_volume = stats.total_volume.amount.parse::<u128>()?;
+    stats.total_volume = Coin {
+        denom: denom.clone(),
+        amount: (current_volume + price_amount).to_string(),
+    };
+
+    // Update top sale price if current sale is higher
+    let current_top = stats.top_sale_price.amount.parse::<u128>()?;
+    if price_amount > current_top {
+        stats.top_sale_price = Coin {
+            denom: denom.clone(),
+            amount: price_amount.to_string(),
+        };
+    }
+    
     // Update average price
     if stats.listed_count > 1 {
         let total = stats.average_price.amount.parse::<u128>().unwrap() * stats.listed_count as u128;
@@ -203,7 +243,7 @@ fn accept_offer(
             amount: (new_total / (stats.listed_count - 1) as u128).to_string(),
         };
     } else {
-        // If this was the last NFT, reset average price to 0
+        // If this was the last NFT, keep the stats but set prices to 0
         stats.average_price = Coin {
             denom: offer.price.denom.clone(),
             amount: "0".to_string(),
@@ -211,9 +251,16 @@ fn accept_offer(
     }
     stats.listed_count -= 1;
 
-    // If this was the floor price, we need to find the new floor price
+    // Update holders
+    let mut holders = HOLDERS.load(deps.storage, class_id.clone())?;
+    if !holders.contains(&info.sender) {
+        holders.push(info.sender.clone());
+        stats.unique_holders += 1;
+    }
+    HOLDERS.save(deps.storage, class_id.clone(), &holders)?;
+
+    // If this was the floor price, find new floor price
     if offer.price.amount == stats.floor_price.amount {
-        // Find new floor price from remaining offers
         let mut new_floor: Option<Coin> = None;
         for item in NFT_OFFERS.range(deps.storage, None, None, cosmwasm_std::Order::Ascending) {
             let ((offer_class_id, _), offer) = item?;
@@ -223,18 +270,16 @@ fn accept_offer(
                 }
             }
         }
+        stats.last_floor_price = Some(stats.floor_price.clone());
         stats.floor_price = new_floor.unwrap_or(Coin {
             denom: offer.price.denom,
             amount: "0".to_string(),
         });
     }
 
-    // If this was the last NFT, remove the collection stats
-    if stats.listed_count == 0 {
-        COLLECTION_STATS.remove(deps.storage, class_id.clone());
-    } else {
-        COLLECTION_STATS.save(deps.storage, class_id.clone(), &stats)?;
-    }
+    stats.last_update_time = env.block.time.seconds();
+    COLLECTION_STATS.save(deps.storage, class_id.clone(), &stats)?;
+
     NFT_OFFERS.remove(deps.storage, (class_id.clone(), id.clone()));
 
     // Send NFT to buyer
@@ -270,6 +315,10 @@ fn accept_offer(
         .add_attribute("method", "execute_accept_nft_offer")
         .add_attribute("fee_amount", fee_amount.to_string())
         .add_attribute("seller_amount", seller_amount.to_string())
+        .add_attribute("total_sales", stats.total_sales.to_string())
+        .add_attribute("total_volume", stats.total_volume.amount)
+        .add_attribute("unique_holders", stats.unique_holders.to_string())
+        .add_attribute("top_sale_price", stats.top_sale_price.amount)
         .add_messages([
             CosmosMsg::Any(nft_send.to_any()),
             CosmosMsg::Any(send_to_seller.to_any()),
