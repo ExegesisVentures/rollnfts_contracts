@@ -4,6 +4,7 @@ use coreum_wasm_sdk::types::cosmos::authz::v1beta1::MsgExec;
 use coreum_wasm_sdk::types::cosmos::bank::v1beta1::MsgSend as BankMsg;
 use coreum_wasm_sdk::types::cosmos::base::v1beta1::Coin;
 use coreum_wasm_sdk::types::cosmos::nft::v1beta1::MsgSend;
+use prost::Message;
 
 #[cfg(not(feature = "library"))]
 use cosmwasm_std::entry_point;
@@ -184,22 +185,6 @@ fn offer_nft(
     id: String,
     price: Coin,
 ) -> CoreumResult<ContractError> {
-    let nft_send = MsgSend {
-        class_id: class_id.clone(),
-        id: id.clone(),
-        sender: info.sender.to_string(),
-        receiver: env.contract.address.to_string(),
-    }
-    .to_any();
-
-    let exec = MsgExec {
-        grantee: env.contract.address.to_string(),
-        msgs: vec![shim::Any {
-            type_url: nft_send.type_url,
-            value: nft_send.value.to_vec(),
-        }],
-    };
-
     // Update collection statistics
     let stats = COLLECTION_STATS.may_load(deps.storage, class_id.clone())?;
     let new_stats = match stats {
@@ -259,8 +244,8 @@ fn offer_nft(
     )?;
 
     Ok(Response::new()
-        .add_attribute("method", "execute_offer_nft_authz")
-        .add_message(CosmosMsg::Any(exec.to_any())))
+        .add_attribute("method", "execute_offer_nft")
+        .add_attribute("status", "listed"))
 }
 
 fn accept_offer(
@@ -358,12 +343,21 @@ fn accept_offer(
 
     NFT_OFFERS.remove(deps.storage, (class_id.clone(), id.clone()));
 
-    // Send NFT to buyer
+    // Create NFT transfer message from seller to buyer
     let nft_send = MsgSend {
-        class_id,
-        id,
-        sender: env.contract.address.to_string(),
+        class_id: class_id.clone(),
+        id: id.clone(),
+        sender: offer.address.to_string(),
         receiver: info.sender.to_string(),
+    };
+
+    // Create authorization message for the contract to execute the NFT transfer
+    let exec = MsgExec {
+        grantee: env.contract.address.to_string(),
+        msgs: vec![shim::Any {
+            type_url: "/cosmos.nft.v1beta1.MsgSend".to_string(),
+            value: nft_send.encode_to_vec(),
+        }],
     };
 
     // Send payment to seller (minus fee)
@@ -396,7 +390,7 @@ fn accept_offer(
         .add_attribute("unique_holders", stats.unique_holders.to_string())
         .add_attribute("top_sale_price", stats.top_sale_price.amount)
         .add_messages([
-            CosmosMsg::Any(nft_send.to_any()),
+            CosmosMsg::Any(exec.to_any()),
             CosmosMsg::Any(send_to_seller.to_any()),
             CosmosMsg::Any(send_to_treasury.to_any()),
         ]))

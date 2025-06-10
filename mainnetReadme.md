@@ -19,7 +19,7 @@ cored keys add mainnet-wallet --recover
 
 RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm --from mainnet-wallet --gas auto --gas-adjustment 1.3 -y -b block --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS)
 
-CODE_ID=270
+CODE_ID=273
 
 cored q wasm code-info $CODE_ID $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
