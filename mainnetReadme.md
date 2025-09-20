@@ -2,16 +2,12 @@ cargo build --release --target wasm32-unknown-unknown
 
 cargo run --bin schema
 
-<!-- docker build -t coreum-dev . -->
+docker build -t coreum-dev .
 
 
-docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry cosmwasm/rust-optimizer:0.16.0
+docker run --rm -v "$(pwd)":/code --mount type=volume,source="$(basename "$(pwd)")-cache",target=/target --mount type=volume,source=registry_cache,target=/usr/local/cargo/registry cosmwasm/rust-optimizer:0.17.0
 
-docker run --rm -it
--v "$(pwd)":/app
--w /app
-coreum-cored
-bash
+docker run --rm -it -v "$(pwd)":/app -w /app coreum-cored bash
 
 
  <!-- to download cored on macOS -->
@@ -22,7 +18,7 @@ bash
 <!-- docker exec -it coreum-cored-container /bin/bash -->
 
 export COREUM_CHAIN_ID_ARGS="--chain-id=coreum-mainnet-1"
-export COREUM_NODE_ARGS="--node=https://coreum-rpc.publicnode.com:443"
+export COREUM_NODE_ARGS="--node=https://full-node.mainnet-1.coreum.dev:26657"
 export COREUM_DENOM="ucore"
 
 cored keys add mainnet-wallet $COREUM_CHAIN_ID_ARGS
@@ -40,7 +36,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=269 <!-- //code from scan -->
+CODE_ID=323 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 

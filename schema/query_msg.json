@@ -4,7 +4,9 @@
   "oneOf": [
     {
       "type": "object",
-      "required": ["params"],
+      "required": [
+        "params"
+      ],
       "properties": {
         "params": {
           "type": "object",
@@ -15,11 +17,15 @@
     },
     {
       "type": "object",
-      "required": ["class"],
+      "required": [
+        "class"
+      ],
       "properties": {
         "class": {
           "type": "object",
-          "required": ["class_id"],
+          "required": [
+            "class_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -32,11 +38,15 @@
     },
     {
       "type": "object",
-      "required": ["classes"],
+      "required": [
+        "classes"
+      ],
       "properties": {
         "classes": {
           "type": "object",
-          "required": ["issuer"],
+          "required": [
+            "issuer"
+          ],
           "properties": {
             "issuer": {
               "type": "string"
@@ -49,11 +59,16 @@
     },
     {
       "type": "object",
-      "required": ["frozen"],
+      "required": [
+        "frozen"
+      ],
       "properties": {
         "frozen": {
           "type": "object",
-          "required": ["class_id", "id"],
+          "required": [
+            "class_id",
+            "id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -69,11 +84,16 @@
     },
     {
       "type": "object",
-      "required": ["class_frozen"],
+      "required": [
+        "class_frozen"
+      ],
       "properties": {
         "class_frozen": {
           "type": "object",
-          "required": ["account", "class_id"],
+          "required": [
+            "account",
+            "class_id"
+          ],
           "properties": {
             "account": {
               "type": "string"
@@ -89,11 +109,15 @@
     },
     {
       "type": "object",
-      "required": ["class_frozen_accounts"],
+      "required": [
+        "class_frozen_accounts"
+      ],
       "properties": {
         "class_frozen_accounts": {
           "type": "object",
-          "required": ["class_id"],
+          "required": [
+            "class_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -106,11 +130,17 @@
     },
     {
       "type": "object",
-      "required": ["whitelisted"],
+      "required": [
+        "whitelisted"
+      ],
       "properties": {
         "whitelisted": {
           "type": "object",
-          "required": ["account", "class_id", "id"],
+          "required": [
+            "account",
+            "class_id",
+            "id"
+          ],
           "properties": {
             "account": {
               "type": "string"
@@ -129,11 +159,16 @@
     },
     {
       "type": "object",
-      "required": ["whitelisted_accounts_for_nft"],
+      "required": [
+        "whitelisted_accounts_for_nft"
+      ],
       "properties": {
         "whitelisted_accounts_for_nft": {
           "type": "object",
-          "required": ["class_id", "id"],
+          "required": [
+            "class_id",
+            "id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -149,11 +184,15 @@
     },
     {
       "type": "object",
-      "required": ["class_whitelisted_accounts"],
+      "required": [
+        "class_whitelisted_accounts"
+      ],
       "properties": {
         "class_whitelisted_accounts": {
           "type": "object",
-          "required": ["class_id"],
+          "required": [
+            "class_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -166,11 +205,16 @@
     },
     {
       "type": "object",
-      "required": ["balance"],
+      "required": [
+        "balance"
+      ],
       "properties": {
         "balance": {
           "type": "object",
-          "required": ["class_id", "owner"],
+          "required": [
+            "class_id",
+            "owner"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -186,11 +230,16 @@
     },
     {
       "type": "object",
-      "required": ["owner"],
+      "required": [
+        "owner"
+      ],
       "properties": {
         "owner": {
           "type": "object",
-          "required": ["class_id", "id"],
+          "required": [
+            "class_id",
+            "id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -206,11 +255,15 @@
     },
     {
       "type": "object",
-      "required": ["supply"],
+      "required": [
+        "supply"
+      ],
       "properties": {
         "supply": {
           "type": "object",
-          "required": ["class_id"],
+          "required": [
+            "class_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -223,11 +276,16 @@
     },
     {
       "type": "object",
-      "required": ["nft"],
+      "required": [
+        "nft"
+      ],
       "properties": {
         "nft": {
           "type": "object",
-          "required": ["class_id", "id"],
+          "required": [
+            "class_id",
+            "id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -243,17 +301,24 @@
     },
     {
       "type": "object",
-      "required": ["nfts"],
+      "required": [
+        "nfts"
+      ],
       "properties": {
         "nfts": {
           "type": "object",
-          "required": ["class_id"],
+          "required": [
+            "class_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
             },
             "owner": {
-              "type": ["string", "null"]
+              "type": [
+                "string",
+                "null"
+              ]
             }
           },
           "additionalProperties": false
@@ -263,11 +328,15 @@
     },
     {
       "type": "object",
-      "required": ["class_nft"],
+      "required": [
+        "class_nft"
+      ],
       "properties": {
         "class_nft": {
           "type": "object",
-          "required": ["class_id"],
+          "required": [
+            "class_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -280,7 +349,9 @@
     },
     {
       "type": "object",
-      "required": ["classes_nft"],
+      "required": [
+        "classes_nft"
+      ],
       "properties": {
         "classes_nft": {
           "type": "object",
@@ -291,11 +362,16 @@
     },
     {
       "type": "object",
-      "required": ["burnt_nft"],
+      "required": [
+        "burnt_nft"
+      ],
       "properties": {
         "burnt_nft": {
           "type": "object",
-          "required": ["class_id", "nft_id"],
+          "required": [
+            "class_id",
+            "nft_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -311,11 +387,15 @@
     },
     {
       "type": "object",
-      "required": ["burnt_nfts_in_class"],
+      "required": [
+        "burnt_nfts_in_class"
+      ],
       "properties": {
         "burnt_nfts_in_class": {
           "type": "object",
-          "required": ["class_id"],
+          "required": [
+            "class_id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -328,11 +408,16 @@
     },
     {
       "type": "object",
-      "required": ["external_nft"],
+      "required": [
+        "external_nft"
+      ],
       "properties": {
         "external_nft": {
           "type": "object",
-          "required": ["class_id", "id"],
+          "required": [
+            "class_id",
+            "id"
+          ],
           "properties": {
             "class_id": {
               "type": "string"
@@ -348,7 +433,9 @@
     },
     {
       "type": "object",
-      "required": ["creator"],
+      "required": [
+        "creator"
+      ],
       "properties": {
         "creator": {
           "type": "object",
@@ -359,11 +446,15 @@
     },
     {
       "type": "object",
-      "required": ["creator_collections"],
+      "required": [
+        "creator_collections"
+      ],
       "properties": {
         "creator_collections": {
           "type": "object",
-          "required": ["creator"],
+          "required": [
+            "creator"
+          ],
           "properties": {
             "creator": {
               "type": "string"
