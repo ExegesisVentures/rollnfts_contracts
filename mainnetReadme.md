@@ -21,7 +21,7 @@ export COREUM_CHAIN_ID_ARGS="--chain-id=coreum-mainnet-1"
 export COREUM_NODE_ARGS="--node=https://full-node.mainnet-1.coreum.dev:26657"
 export COREUM_DENOM="ucore"
 
-cored keys add mainnet-wallet $COREUM_CHAIN_ID_ARGS
+cored keys add mainnet-wallet $COREUM_CHAIN_ID_ARGS --recover
 
 
 <!-- //first fund the wallet on faucet then proceed
@@ -36,7 +36,7 @@ RES=$(cored tx wasm store artifacts/coreum_nft_marketplace.wasm \
 <!-- CODE_ID=$(echo $RES | jq -r '.logs[0].events[-1].attributes[-1].value') -->
 <!-- you can get the code_id from the scan instead -->
 
-CODE_ID=323 <!-- //code from scan -->
+CODE_ID=324 <!-- //code from scan -->
 
 <!-- echo "Contract code ID: $CODE_ID" -->
 
@@ -52,9 +52,4 @@ cored tx wasm instantiate $CODE_ID "$INIT" \
 
 cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS
 
-<!-- CONTRACT_ADDRESS=$(cored q wasm list-contract-by-code $CODE_ID --output json $COREUM_NODE_ARGS $COREUM_CHAIN_ID_ARGS | jq -r '.contracts[-1]') -->
-<!-- you can get the contract address from the scan instead -->
 
-<!-- this is the contract -->
-
-core1shj06xgx5gsf5lphqnqf2l3vt2myvvc8ycyp2u6vcmryjjfqrvcqk02lp7
