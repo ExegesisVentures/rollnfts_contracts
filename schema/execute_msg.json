@@ -1,0 +1,177 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ExecuteMsg",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "create_free_spin"
+      ],
+      "properties": {
+        "create_free_spin": {
+          "type": "object",
+          "required": [
+            "claimersWalletAddresses",
+            "class_id",
+            "nfts",
+            "owner"
+          ],
+          "properties": {
+            "claimersWalletAddresses": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ClaimerWalletInput"
+              }
+            },
+            "class_id": {
+              "type": "string"
+            },
+            "nfts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "owner": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "pause_spin"
+      ],
+      "properties": {
+        "pause_spin": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "resume_spin"
+      ],
+      "properties": {
+        "resume_spin": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "claim_nft"
+      ],
+      "properties": {
+        "claim_nft": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "add_nfts"
+      ],
+      "properties": {
+        "add_nfts": {
+          "type": "object",
+          "required": [
+            "class_id",
+            "nfts"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            },
+            "nfts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "withdraw_all_nfts"
+      ],
+      "properties": {
+        "withdraw_all_nfts": {
+          "type": "object",
+          "required": [
+            "class_id"
+          ],
+          "properties": {
+            "class_id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  ],
+  "definitions": {
+    "ClaimerWalletInput": {
+      "type": "object",
+      "required": [
+        "availableClaims",
+        "claimerWalletAddress"
+      ],
+      "properties": {
+        "availableClaims": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "claimerWalletAddress": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
